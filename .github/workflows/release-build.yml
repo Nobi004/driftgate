@@ -105,8 +105,10 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           # Pick the release notes that match the tag being published.
-          if ($RELEASE_TAG -notmatch '^v?(\d+)\.(\d+)') { throw "Cannot parse a version from tag '$RELEASE_TAG'" }
+          # `env:` entries are environment variables, so they must be read through
+          # $env:. A bare $RELEASE_TAG is always $null here and the regex throws.
+          if ($env:RELEASE_TAG -notmatch '^v?(\d+)\.(\d+)') { throw "Cannot parse a version from tag '$env:RELEASE_TAG'" }
           $notes = "docs/releases/v$($Matches[1]).$($Matches[2])-release-notes.md"
           # Create the draft through the REST API rather than the gh CLI, so the
           # step does not depend on gh being on PATH under pwsh.
-          ./scripts/create-draft-release.ps1 -Tag "$RELEASE_TAG" -NotesFile "$notes" -AssetDir release -Token $env:RELEASE_TOKEN
+          ./scripts/create-draft-release.ps1 -Tag "$env:RELEASE_TAG" -NotesFile "$notes" -AssetDir release -Token $env:RELEASE_TOKEN
