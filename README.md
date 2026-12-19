@@ -28,6 +28,7 @@ Implemented now:
 - `driftgate baseline accept` promotes a passing live run to an accepted baseline.
 - `driftgate compare` and `driftgate run --compare` gate candidate runs against accepted baselines.
 - `driftgate demo` runs a recorded, offline no-key demonstration.
+- A first-party composite GitHub Action (`action.yml`) installs a pinned, checksum-verified release, runs the gate, uploads reports, and comments the verdict on the pull request.
 - Artifact schemas are checked in under `docs/schemas/`.
 
 Known limitations of the current build:
@@ -35,7 +36,7 @@ Known limitations of the current build:
 - The `request` block lets a suite reproduce the request your application actually sends: `system_prompt`, `temperature`, `max_tokens`, `seed`, `json_mode`, and `response_schema`. Each provider honours what it supports: Anthropic sends `system` and constrains JSON output through a tool definition; Groq and OpenAI-compatible providers send `response_format`; Ollama uses `format` and `num_predict`.
 - The `http` provider accepts a `response_pointer` that selects a string, object, array, number, boolean, or null. A selected string is used as-is; any other value is serialised as canonical JSON with sorted object keys, so a `json_schema` assertion can validate it directly.
 - Cases live in YAML only. There is no CSV or JSONL dataset import.
-- There is no native HTML report and no first-party GitHub Action. Use the CI recipe in [docs/CI_QUICKSTART.md](docs/CI_QUICKSTART.md).
+- There is no native HTML report. For CI, use the first-party GitHub Action described below or the CI recipe in [docs/CI_QUICKSTART.md](docs/CI_QUICKSTART.md).
 - Evaluation is limited to deterministic output contracts. There is no semantic scoring, LLM judge, or RAG metric.
 
 Not shipped yet:
@@ -511,6 +512,54 @@ Driftgate is free and open source. Live tests run against your local model or yo
 | `3` | Provider, transport, protocol, filesystem, or unexpected internal execution error. |
 | `130` | User cancellation. |
 
+## GitHub Action
+
+The repository ships a first-party composite action at `action.yml`. It installs a pinned release, verifies the archive checksum against the release `SHA256SUMS`, runs the gate, uploads the reports, and comments the verdict on the pull request.
+
+```yaml
+name: DriftGate
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Nobi004/driftgate@v0.2.0
+        with:
+          version: v0.2.0
+          suite: .driftgate/suite.yaml
+          baseline: .driftgate/baseline.json
+          provider-key-env: GROQ_API_KEY
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+```
+
+Pin `version` to an exact published release such as `v0.2.0`. The action refuses a branch name or a moving tag, and it fails the job when the downloaded archive does not match the published checksum.
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `version` | — | Exact release to install, for example `v0.2.0`. Required. |
+| `suite` | `.driftgate/suite.yaml` | Suite YAML to run. |
+| `baseline` | — | Accepted baseline JSON to compare against. Empty skips the comparison. |
+| `artifact-dir` | `artifacts` | Directory the run and comparison artifacts are written to. |
+| `tag` | — | Only run tests carrying this tag. |
+| `extra-args` | — | Extra arguments appended to `driftgate run`. |
+| `comment` | `true` | Post the summary comment on the pull request. |
+| `provider-key-env` | — | Name of the environment variable holding the provider key. |
+| `api-key` | — | Provider key value. Prefer `provider-key-env` and the CI secret store. |
+
+Outputs are `verdict` (`pass`, `fail`, `error`, or `canceled`), `exit-code`, `run-artifact`, and `comparison-artifact`.
+
+The action exits with the gate's own exit code, so an assertion failure, an incompatible baseline, and a provider error all fail the job. Uploading reports does not turn a failed gate green, and the action never accepts a candidate as the baseline.
+
+For pull requests from untrusted contributors, omit both key inputs and run offline validation or local fixtures instead. Do not use `pull_request_target` to run pull request code with secrets. Require review for suite, policy, and baseline changes.
+
 ## CI Example
 
 Current minimal GitHub Actions example:
@@ -615,6 +664,10 @@ driftgate/
 │   └── V0.2_IMPLEMENTATION_PLAN.md
 ├── demo/
 │   └── suite.yaml
+├── action.yml
+├── action/
+│   ├── install.sh
+│   └── run.sh
 ├── go.mod
 ├── go.sum
 ├── LICENSE

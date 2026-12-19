@@ -1,0 +1,152 @@
+name: DriftGate
+description: Assert AI output contracts in CI and block a merge when the behaviour regresses.
+author: DriftGate
+
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  version:
+    description: >-
+      The released DriftGate version to use, for example v0.2.0. Pin an exact
+      release. Do not use a branch or a moving tag.
+    required: true
+  suite:
+    description: Path to the suite YAML file.
+    required: true
+    default: .driftgate/suite.yaml
+  baseline:
+    description: Path to the accepted baseline JSON to compare against. Leave empty to skip comparison.
+    required: false
+    default: ""
+  artifact-dir:
+    description: Directory the run artifact and reports are written to.
+    required: false
+    default: artifacts
+  tag:
+    description: Only run tests carrying this tag.
+    required: false
+    default: ""
+  extra-args:
+    description: Additional arguments passed to driftgate run.
+    required: false
+    default: ""
+  comment:
+    description: Post a summary comment on the pull request.
+    required: false
+    default: "true"
+  provider-key-env:
+    description: >-
+      Name of the environment variable that holds the provider API key, for
+      example GROQ_API_KEY. The key is only read when the suite selects a
+      hosted provider.
+    required: false
+    default: ""
+  api-key:
+    description: >-
+      The provider API key. Prefer provider-key-env and the CI secret store so
+      the value never appears in the workflow file. Do not use this input on
+      pull requests from untrusted contributors.
+    required: false
+    default: ""
+
+outputs:
+  verdict:
+    description: The run verdict, pass or fail.
+    value: ${{ steps.run.outputs.verdict }}
+  exit-code:
+    description: The exit code returned by driftgate run.
+    value: ${{ steps.run.outputs.exit-code }}
+  run-artifact:
+    description: Path to the JSON run artifact.
+    value: ${{ steps.run.outputs.run-artifact }}
+  comparison-artifact:
+    description: Path to the JSON comparison artifact, when a baseline was used.
+    value: ${{ steps.run.outputs.comparison-artifact }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install reviewed release
+      id: install
+      shell: bash
+      env:
+        DRIFTGATE_VERSION: ${{ inputs.version }}
+      run: "${{ github.action_path }}/action/install.sh"
+
+    - name: Validate suite offline
+      shell: bash
+      run: driftgate validate "${{ inputs.suite }}"
+
+    - name: Gate candidate
+      id: run
+      shell: bash
+      env:
+        DRIFTGATE_VERSION: ${{ inputs.version }}
+        DRIFTGATE_SUITE: ${{ inputs.suite }}
+        DRIFTGATE_BASELINE: ${{ inputs.baseline }}
+        DRIFTGATE_ARTIFACT_DIR: ${{ inputs.artifact-dir }}
+        DRIFTGATE_TAG: ${{ inputs.tag }}
+        DRIFTGATE_EXTRA_ARGS: ${{ inputs.extra-args }}
+        DRIFTGATE_API_KEY: ${{ inputs.api-key }}
+        DRIFTGATE_PROVIDER_KEY_ENV: ${{ inputs.provider-key-env }}
+      run: "${{ github.action_path }}/action/run.sh"
+
+    - name: Upload reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: driftgate-reports
+        path: ${{ inputs.artifact-dir }}
+        if-no-files-found: warn
+        retention-days: 7
+
+    - name: Comment on pull request
+      if: always() && inputs.comment == 'true' && github.event_name == 'pull_request'
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const fs = require('fs');
+          const dir = process.env.DRIFTGATE_ARTIFACT_DIR || 'artifacts';
+          let body = '## DriftGate\n\n';
+          try {
+            const comparison = JSON.parse(fs.readFileSync(`${dir}/comparison.json`, 'utf8'));
+            body += `Comparison: **${comparison.status}**\n\n`;
+            const differences = comparison.differences || [];
+            if (differences.length === 0) {
+              body += 'No differences against the accepted baseline.\n';
+            } else {
+              body += '| Difference | Case | Detail |\n| --- | --- | --- |\n';
+              for (const diff of differences) {
+                const cell = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+                body += `| \`${cell(diff.code)}\` | ${cell(diff.case_id)} | ${cell(diff.message)} |\n`;
+              }
+            }
+          } catch (error) {
+            try {
+              const run = JSON.parse(fs.readFileSync(`${dir}/run.json`, 'utf8'));
+              const summary = run.summary || {};
+              body += `Run verdict: **${run.verdict && run.verdict.passed ? 'pass' : 'fail'}**\n\n`;
+              body += `${summary.passed || 0} passed, ${summary.failed || 0} failed, ${summary.errored || 0} errored.\n`;
+            } catch (innerError) {
+              body += 'The gate did not produce a report. Check the job log.\n';
+            }
+          }
+          const { owner, repo } = context.repo;
+          const issue_number = context.issue.number;
+          const marker = '<!-- driftgate-report -->';
+          const existing = await github.rest.issues.listComments({
+            owner, repo, issue_number,
+          });
+          const previous = existing.data.find((comment) => comment.body && comment.body.includes(marker));
+          const payload = `${marker}\n${body}`;
+          if (previous) {
+            await github.rest.issues.updateComment({
+              owner, repo, comment_id: previous.id, body: payload,
+            });
+          } else {
+            await github.rest.issues.createComment({
+              owner, repo, issue_number, body: payload,
+            });
+          }
