@@ -9,7 +9,7 @@ It reads YAML suites, sends prompts to a supported model provider, runs assertio
 
 ## Current Status
 
-This repository is preparing v0.2 for release. Core DG-01 through DG-08 and DG-11 features are implemented. Release automation and process tests are present; native CI, live-provider checks, and external pilots still need recorded sign-off. See the [release evidence](docs/releases/v0.2-evidence.md) and [release plan](docs/RELEASE_READY_IMPROVEMENT_PLAN.md).
+This repository has published **v0.2.0**. Core DG-01 through DG-09 and DG-11 features are implemented, and native execution is verified on all five release targets. Live-provider checks and external pilots still need recorded sign-off. See the [release evidence](docs/releases/v0.2-evidence.md) and [release plan](docs/RELEASE_READY_IMPROVEMENT_PLAN.md).
 
 Implemented now:
 
@@ -40,7 +40,8 @@ Known limitations of the current build:
 
 Not shipped yet:
 
-- A publicly approved release with verified binaries and checksums. The workflow prepares a draft only after native archive tests pass.
+- Live hosted-provider verification. The release is verified against local HTTP fixtures, not live Anthropic, Groq, or Ollama calls.
+- External pilot evidence. No third-party repository has yet run a sustained release gate.
 
 See [v0.2 implementation plan](docs/V0.2_IMPLEMENTATION_PLAN.md) and [free launch plan](docs/FREE_LAUNCH_PLAN.md) for the full roadmap.
 
@@ -48,7 +49,7 @@ See [v0.2 implementation plan](docs/V0.2_IMPLEMENTATION_PLAN.md) and [free launc
 
 ### Release Archives
 
-Use a versioned archive from [GitHub Releases](https://github.com/nobi004/driftgate/releases) once that candidate has been published. A local or draft build is not a published stable release. Choose the OS/architecture listed as verified in its release notes.
+Download a versioned archive from [GitHub Releases](https://github.com/Nobi004/driftgate/releases). The latest published release is **v0.2.0**, verified by native execution on Linux amd64/arm64, macOS amd64/arm64, and Windows amd64. Choose the OS/architecture listed as verified in its release notes.
 
 Archives contain `driftgate` (`driftgate.exe` on Windows) and `LICENSE`; no Go runtime is required. Download the matching `SHA256SUMS` from the same release. On Linux, use `sha256sum --ignore-missing -c SHA256SUMS`; on macOS compare `shasum -a 256 ARCHIVE` with its entry; on Windows compare `Get-FileHash ARCHIVE -Algorithm SHA256` with its entry. Stop if they differ. Checksums detect corruption; obtain both files from the trusted release page.
 
@@ -633,7 +634,7 @@ The immediate engineering sequence is:
 7. DG-07: explicit baseline accept and compare. Status: implemented.
 8. DG-08: examples, migration docs, and README release polish. Status: implemented.
 9. DG-11: offline recorded demo. Status: implemented.
-10. DG-09: packaging, OS checks, and release scaffolding. Status: implemented locally for Windows amd64; native execution on the remaining four targets is pending in CI.
+10. DG-09: packaging, OS checks, and release scaffolding. Status: implemented; v0.2.0 published with native execution verified on all five targets.
 11. DG-10: live provider verification and pilot fixes. Status: external sign-off required.
 
 See [completion plan](docs/DG08_DG11_COMPLETION_PLAN.md) and [release checklist](docs/RELEASE_CHECKLIST.md) for the remaining public-launch gates.
