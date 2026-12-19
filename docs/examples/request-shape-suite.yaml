@@ -1,0 +1,64 @@
+version: 1
+suite_id: structured-ticket-extraction
+provider: openai-compatible
+model: gpt-4o-mini
+base_url: https://api.openai.com/v1
+timeout: 30s
+concurrency: 3
+repeat: 1
+max_requests: 25
+retry:
+  max_retries: 2
+
+# The request block reproduces the request your application actually sends.
+# Without it, each provider uses its own default payload.
+request:
+  system_prompt: "Extract the ticket fields. Respond with JSON only."
+  temperature: 0
+  max_tokens: 512
+  json_mode: true
+  response_schema:
+    type: object
+    properties:
+      label:
+        type: string
+        enum: [billing, support, sales]
+      urgent:
+        type: boolean
+    required: [label, urgent]
+    additionalProperties: false
+
+tests:
+  - id: refund-extracts-billing
+    name: Refund ticket extracts billing and urgent
+    tags: [smoke, extraction]
+    prompt: "Please refund my last invoice. I was charged twice."
+    assertions:
+      - type: json_schema
+        schema:
+          type: object
+          properties:
+            label:
+              type: string
+              enum: [billing, support, sales]
+            urgent:
+              type: boolean
+          required: [label, urgent]
+          additionalProperties: false
+
+  - id: crash-extracts-support
+    name: Crash ticket extracts support and not urgent
+    tags: [extraction]
+    prompt: "The app crashes after login. Happens on the latest version."
+    assertions:
+      - type: json_schema
+        schema:
+          type: object
+          properties:
+            label:
+              type: string
+              enum: [billing, support, sales]
+            urgent:
+              type: boolean
+          required: [label, urgent]
+          additionalProperties: false

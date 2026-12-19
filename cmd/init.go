@@ -112,6 +112,18 @@ concurrency: 5
 repeat: 1
 max_requests: 100
 
+# Uncomment to reproduce the exact request your application sends.
+# request:
+#   system_prompt: "You are a support agent."
+#   temperature: 0
+#   max_tokens: 512
+#   json_mode: true
+#   response_schema:
+#     type: object
+#     properties:
+#       label:
+#         type: string
+
 tests:
   - id: example-hello
     name: "example test"

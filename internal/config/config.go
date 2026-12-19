@@ -64,6 +64,7 @@ type Suite struct {
 	APIKey      string       `yaml:"api_key"`
 	APIKeyEnv   string       `yaml:"api_key_env"`
 	HTTP        HTTPConfig   `yaml:"http"`
+	Request     RequestConfig `yaml:"request"`
 	Tests       []TestCase   `yaml:"tests"`
 	sourcePath  string       `yaml:"-"`
 	warnings    []string     `yaml:"-"`
@@ -97,6 +98,17 @@ type HTTPConfig struct {
 	Headers         map[string]HTTPHeader `yaml:"headers"`
 	Body            any                   `yaml:"body"`
 	ResponsePointer string                `yaml:"response_pointer"`
+}
+
+// RequestConfig controls the payload sent to the provider. It lets a suite
+// reproduce the request the application under test actually makes.
+type RequestConfig struct {
+	SystemPrompt   string         `yaml:"system_prompt"`
+	Temperature    *float64       `yaml:"temperature"`
+	MaxTokens      *int           `yaml:"max_tokens"`
+	Seed           *int           `yaml:"seed"`
+	JSONMode       bool           `yaml:"json_mode"`
+	ResponseSchema map[string]any `yaml:"response_schema"`
 }
 
 type HTTPHeader struct {
@@ -148,11 +160,20 @@ type ResolvedSuite struct {
 	MaxRegressedCases int
 	APIKey            string
 	HTTP              HTTPConfig
+	Request           RequestConfig
 	Tests             []ResolvedTest
 	Skipped           []ResolvedTest
 	Filtered          int
 	Warnings          []string
 	SourcePath        string
+}
+
+// RequestConfigured reports whether the suite overrides the provider's request
+// shape. When it does not, the run keeps the provider defaults.
+func (s *ResolvedSuite) RequestConfigured() bool {
+	r := s.Request
+	return r.SystemPrompt != "" || r.Temperature != nil || r.MaxTokens != nil ||
+		r.Seed != nil || r.JSONMode || len(r.ResponseSchema) > 0
 }
 
 type ResolvedTest struct {
@@ -340,6 +361,9 @@ func validateSuite(suite *Suite, opts ResolveOptions) (*ResolvedSuite, error) {
 	if providerName == "openai-compatible" && baseURL == "" {
 		return nil, fmt.Errorf("base_url is required for openai-compatible provider")
 	}
+	if err := validateRequestConfig(suite.Request); err != nil {
+		return nil, err
+	}
 
 	timeout, err := parseDurationOrSeconds(timeoutText, DefaultTimeout)
 	if err != nil {
@@ -467,6 +491,7 @@ func validateSuite(suite *Suite, opts ResolveOptions) (*ResolvedSuite, error) {
 		MaxRegressedCases: maxRegressedCases,
 		APIKey:            apiKey,
 		HTTP:              suite.HTTP,
+		Request:           suite.Request,
 		Tests:             selected,
 		Skipped:           skipped,
 		Filtered:          filtered,
@@ -619,6 +644,64 @@ func validateHTTPConfig(cfg HTTPConfig) error {
 	return nil
 }
 
+func validateRequestConfig(cfg RequestConfig) error {
+	if cfg.Temperature != nil {
+		temp := *cfg.Temperature
+		if temp < 0 || temp > 2 {
+			return fmt.Errorf("request.temperature must be between 0 and 2")
+		}
+	}
+	if cfg.MaxTokens != nil && *cfg.MaxTokens < 1 {
+		return fmt.Errorf("request.max_tokens must be at least 1")
+	}
+	if cfg.Seed != nil && *cfg.Seed < 0 {
+		return fmt.Errorf("request.seed must not be negative")
+	}
+	if len(cfg.ResponseSchema) > 0 {
+		if err := validateJSONSchemaDocument(cfg.ResponseSchema); err != nil {
+			return fmt.Errorf("request.response_schema: %w", err)
+		}
+	}
+	return nil
+}
+
+// validateRequestFields rejects unknown keys inside the request block. The
+// response_schema value is a JSON Schema document and is not checked here.
+func validateRequestFields(node *yaml.Node, path string) error {
+	if node.Kind != yaml.MappingNode {
+		return nil
+	}
+	allowed := map[string]bool{
+		"system_prompt": true, "temperature": true, "max_tokens": true,
+		"seed": true, "json_mode": true, "response_schema": true,
+	}
+	for i := 0; i < len(node.Content); i += 2 {
+		key := node.Content[i]
+		if !allowed[key.Value] {
+			return fmt.Errorf("unknown field %q at %s line %d", key.Value, path, key.Line)
+		}
+	}
+	return nil
+}
+
+// validateJSONSchemaDocument performs a structural check so an obviously malformed
+// schema fails at validation time instead of at the provider.
+func validateJSONSchemaDocument(schema map[string]any) error {
+	if len(schema) == 0 {
+		return fmt.Errorf("must not be empty")
+	}
+	typ, ok := schema["type"]
+	if !ok {
+		return fmt.Errorf("must declare a type")
+	}
+	switch typ {
+	case "object", "array", "string", "number", "integer", "boolean", "null":
+		return nil
+	default:
+		return fmt.Errorf("unsupported type %v", typ)
+	}
+}
+
 func defaultProviderKeyEnv(providerName string) string {
 	switch providerName {
 	case "anthropic":
@@ -701,6 +784,7 @@ func validateKnownFields(node *yaml.Node) error {
 	rootFields := map[string]bool{
 		"version": true, "suite_id": true, "provider": true, "model": true, "base_url": true,
 		"timeout": true, "concurrency": true, "repeat": true, "max_requests": true, "retry": true,
+		"request": true,
 		"policy": true, "api_key": true, "api_key_env": true, "http": true, "tests": true,
 	}
 	testFields := map[string]bool{
@@ -749,6 +833,12 @@ func validateMappingFields(node *yaml.Node, path string, rootFields, testFields,
 			continue
 		}
 		if key.Value == "variables" || key.Value == "schema" || key.Value == "http" || key.Value == "retry" || key.Value == "policy" {
+			continue
+		}
+		if key.Value == "request" {
+			if err := validateRequestFields(value, childPath); err != nil {
+				return err
+			}
 			continue
 		}
 		if err := validateMappingFields(value, childPath, rootFields, testFields, assertionFields); err != nil {

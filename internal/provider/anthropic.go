@@ -15,6 +15,7 @@ type anthropicProvider struct {
 	model   string
 	baseURL string
 	client  *http.Client
+	request RequestShape
 }
 
 // NewAnthropic creates an Anthropic API provider
@@ -31,6 +32,7 @@ func NewAnthropic(cfg Config) (Provider, error) {
 		model:   cfg.Model,
 		baseURL: baseURL,
 		client:  newHTTPClient(cfg.Timeout),
+		request: cfg.Request,
 	}, nil
 }
 
@@ -45,6 +47,25 @@ func (a *anthropicProvider) Generate(ctx context.Context, genReq Request) (Respo
 		"messages": []map[string]string{
 			{"role": "user", "content": genReq.Prompt},
 		},
+	}
+	if a.request.MaxTokens != nil {
+		payload["max_tokens"] = *a.request.MaxTokens
+	}
+	if a.request.SystemPrompt != "" {
+		payload["system"] = a.request.SystemPrompt
+	}
+	if a.request.Temperature != nil {
+		payload["temperature"] = *a.request.Temperature
+	}
+	if len(a.request.ResponseSchema) > 0 {
+		// Anthropic constrains output through a tool definition rather than a
+		// response_format field.
+		payload["tools"] = []map[string]any{{
+			"name":         "json_output",
+			"description":  "Return the response as JSON matching the required schema.",
+			"input_schema": a.request.ResponseSchema,
+		}}
+		payload["tool_choice"] = map[string]any{"type": "tool", "name": "json_output"}
 	}
 
 	body, err := json.Marshal(payload)

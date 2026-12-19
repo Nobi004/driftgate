@@ -143,6 +143,12 @@ func TestCompareRejectsRecordedDemoArtifacts(t *testing.T) {
 }
 
 func passingRun() *result.RunArtifact {
+	return passingRunWithRequest(config.RequestConfig{})
+}
+
+// passingRunWithRequest builds a passing run whose target hash reflects the
+// given request shape.
+func passingRunWithRequest(req config.RequestConfig) *result.RunArtifact {
 	plan := &config.ResolvedSuite{
 		Version:         1,
 		SuiteID:         "suite",
@@ -154,6 +160,7 @@ func passingRun() *result.RunArtifact {
 		MaxRequests:     5,
 		MaxRetries:      0,
 		MinCasePassRate: 1,
+		Request:         req,
 		Tests: []config.ResolvedTest{
 			{
 				ID:             "case-one",
@@ -171,4 +178,50 @@ func passingRun() *result.RunArtifact {
 	}
 	run.Finish()
 	return run
+}
+
+func TestRequestShapeChangesTargetHash(t *testing.T) {
+	base := passingRun()
+	base.Kind = result.KindBaseline
+
+	// A candidate with a different request shape must not share the baseline's
+	// target hash, so the comparison reports it as incompatible rather than
+	// silently comparing different requests.
+	temp := 0.5
+	candidate := passingRunWithRequest(config.RequestConfig{Temperature: &temp})
+
+	if base.Target.TargetHash == candidate.Target.TargetHash {
+		t.Fatal("expected a different target hash for a different request shape")
+	}
+	if base.Target.RequestHash != "" {
+		t.Errorf("expected no request hash for a default run, got %q", base.Target.RequestHash)
+	}
+	if candidate.Target.RequestHash == "" {
+		t.Error("expected a request hash for a run with a configured request shape")
+	}
+
+	comparison, err := Compare(base, candidate, CompareOptions{})
+	if err != nil {
+		t.Fatalf("compare failed: %v", err)
+	}
+	if comparison.Status != StatusIncompatible {
+		t.Fatalf("status = %q, want %q", comparison.Status, StatusIncompatible)
+	}
+	if ExitCodeForComparison(comparison) != 2 {
+		t.Fatalf("unexpected exit code %d", ExitCodeForComparison(comparison))
+	}
+}
+
+func TestRequestShapeHashIsStableForEqualShapes(t *testing.T) {
+	temp := 0.25
+	req := config.RequestConfig{Temperature: &temp, SystemPrompt: "same"}
+	first := passingRunWithRequest(req)
+	second := passingRunWithRequest(req)
+
+	if first.Target.TargetHash != second.Target.TargetHash {
+		t.Fatal("expected equal request shapes to produce equal target hashes")
+	}
+	if first.Target.RequestHash != second.Target.RequestHash {
+		t.Fatal("expected equal request shapes to produce equal request hashes")
+	}
 }

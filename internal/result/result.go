@@ -76,6 +76,7 @@ type Target struct {
 	RequestedModel string   `json:"requested_model"`
 	ActualModels   []string `json:"actual_models,omitempty"`
 	EndpointHash   string   `json:"endpoint_hash,omitempty"`
+	RequestHash    string   `json:"request_hash,omitempty"`
 	TargetHash     string   `json:"target_hash"`
 }
 
@@ -193,6 +194,13 @@ func NewRunArtifact(plan *config.ResolvedSuite, cliVersion string) *RunArtifact 
 	if plan.Provider == "http" {
 		endpointHash = hashJSON(plan.HTTP)
 	}
+	// The request hash is empty unless the suite overrides the request shape.
+	// Suites that do not configure it keep their previous target hash, so an
+	// existing baseline stays comparable.
+	requestHash := ""
+	if plan.RequestConfigured() {
+		requestHash = hashJSON(plan.Request)
+	}
 	artifact := &RunArtifact{
 		SchemaVersion: SchemaVersion,
 		Kind:          KindRun,
@@ -217,6 +225,7 @@ func NewRunArtifact(plan *config.ResolvedSuite, cliVersion string) *RunArtifact 
 			Provider:       plan.Provider,
 			RequestedModel: plan.Model,
 			EndpointHash:   endpointHash,
+			RequestHash:    requestHash,
 		},
 		Selection: Selection{Tag: tag},
 		filtered:  plan.Filtered,
@@ -244,6 +253,7 @@ func NewRunArtifact(plan *config.ResolvedSuite, cliVersion string) *RunArtifact 
 		"provider":       artifact.Target.Provider,
 		"requestedModel": artifact.Target.RequestedModel,
 		"endpointHash":   artifact.Target.EndpointHash,
+		"requestHash":    artifact.Target.RequestHash,
 	})
 	artifact.ContractHash = hashJSON(map[string]any{
 		"suiteID": artifact.SuiteID,

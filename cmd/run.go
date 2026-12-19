@@ -49,6 +49,7 @@ var runCmd = &cobra.Command{
 				Body:            resolved.HTTP.Body,
 				ResponsePointer: resolved.HTTP.ResponsePointer,
 			},
+			Request: convertRequestShape(resolved.Request),
 		}
 		p, err := provider.Factory(cfg)
 		if err != nil {
@@ -157,6 +158,20 @@ func convertHTTPHeaders(headers map[string]config.HTTPHeader) map[string]provide
 		out[name] = provider.HTTPHeader{Env: header.Env, Prefix: header.Prefix}
 	}
 	return out
+}
+
+func convertRequestShape(req config.RequestConfig) provider.RequestShape {
+	shape := provider.RequestShape{
+		SystemPrompt: req.SystemPrompt,
+		Temperature:  req.Temperature,
+		MaxTokens:    req.MaxTokens,
+		Seed:         req.Seed,
+		JSONMode:     req.JSONMode,
+	}
+	if len(req.ResponseSchema) > 0 {
+		shape.ResponseSchema = req.ResponseSchema
+	}
+	return shape
 }
 
 func validateOutputPaths(inputs, outputs []string) error {

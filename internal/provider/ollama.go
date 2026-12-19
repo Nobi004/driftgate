@@ -14,6 +14,7 @@ type ollamaProvider struct {
 	model   string
 	baseURL string
 	client  *http.Client
+	request RequestShape
 }
 
 // NewOllama creates an Ollama local inference provider
@@ -26,6 +27,7 @@ func NewOllama(cfg Config) (Provider, error) {
 		model:   cfg.Model,
 		baseURL: baseURL,
 		client:  newHTTPClient(cfg.Timeout),
+		request: cfg.Request,
 	}, nil
 }
 
@@ -42,6 +44,26 @@ func (o *ollamaProvider) Generate(ctx context.Context, genReq Request) (Response
 		"options": map[string]interface{}{
 			"temperature": 0.0, // deterministic for testing
 		},
+	}
+	if o.request.Temperature != nil {
+		payload["options"].(map[string]interface{})["temperature"] = *o.request.Temperature
+	}
+	if o.request.MaxTokens != nil {
+		payload["options"].(map[string]interface{})["num_predict"] = *o.request.MaxTokens
+	}
+	if o.request.Seed != nil {
+		payload["options"].(map[string]interface{})["seed"] = *o.request.Seed
+	}
+	if o.request.JSONMode {
+		payload["format"] = "json"
+	}
+	if len(o.request.ResponseSchema) > 0 {
+		payload["format"] = o.request.ResponseSchema
+	}
+	if o.request.SystemPrompt != "" {
+		// Ollama has no system role; the system prompt is prepended to the
+		// user turn so the model still receives it.
+		payload["prompt"] = o.request.SystemPrompt + "\n\n" + genReq.Prompt
 	}
 
 	body, err := json.Marshal(payload)

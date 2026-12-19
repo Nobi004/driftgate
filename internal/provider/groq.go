@@ -15,6 +15,7 @@ type groqProvider struct {
 	model   string
 	baseURL string
 	client  *http.Client
+	request RequestShape
 }
 
 // NewGroq creates a Groq API provider (OpenAI-compatible)
@@ -31,6 +32,7 @@ func NewGroq(cfg Config) (Provider, error) {
 		model:   cfg.Model,
 		baseURL: baseURL,
 		client:  newHTTPClient(cfg.Timeout),
+		request: cfg.Request,
 	}, nil
 }
 
@@ -46,6 +48,29 @@ func (g *groqProvider) Generate(ctx context.Context, genReq Request) (Response, 
 		"messages": []map[string]string{
 			{"role": "user", "content": genReq.Prompt},
 		},
+	}
+	if g.request.MaxTokens != nil {
+		payload["max_tokens"] = *g.request.MaxTokens
+	}
+	if g.request.Temperature != nil {
+		payload["temperature"] = *g.request.Temperature
+	}
+	if g.request.Seed != nil {
+		payload["seed"] = *g.request.Seed
+	}
+	if g.request.SystemPrompt != "" {
+		payload["messages"] = []map[string]string{
+			{"role": "system", "content": g.request.SystemPrompt},
+			{"role": "user", "content": genReq.Prompt},
+		}
+	}
+	if len(g.request.ResponseSchema) > 0 {
+		payload["response_format"] = map[string]any{
+			"type":        "json_schema",
+			"json_schema": map[string]any{"name": "output", "schema": g.request.ResponseSchema},
+		}
+	} else if g.request.JSONMode {
+		payload["response_format"] = map[string]any{"type": "json_object"}
 	}
 
 	body, err := json.Marshal(payload)

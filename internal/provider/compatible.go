@@ -16,6 +16,7 @@ type compatibleProvider struct {
 	model   string
 	baseURL string
 	client  *http.Client
+	request RequestShape
 }
 
 func NewCompatible(cfg Config) (Provider, error) {
@@ -33,6 +34,7 @@ func NewCompatible(cfg Config) (Provider, error) {
 		model:   cfg.Model,
 		baseURL: strings.TrimRight(cfg.BaseURL, "/"),
 		client:  newHTTPClient(cfg.Timeout),
+		request: cfg.Request,
 	}, nil
 }
 
@@ -46,6 +48,33 @@ func (p *compatibleProvider) Generate(ctx context.Context, req Request) (Respons
 			{"role": "user", "content": req.Prompt},
 		},
 		"stream": false,
+	}
+	if p.request.MaxTokens != nil {
+		payload["max_tokens"] = *p.request.MaxTokens
+	}
+	if p.request.Temperature != nil {
+		payload["temperature"] = *p.request.Temperature
+	}
+	if p.request.Seed != nil {
+		payload["seed"] = *p.request.Seed
+	}
+	if p.request.SystemPrompt != "" {
+		payload["messages"] = []map[string]string{
+			{"role": "system", "content": p.request.SystemPrompt},
+			{"role": "user", "content": req.Prompt},
+		}
+	}
+	if len(p.request.ResponseSchema) > 0 {
+		payload["response_format"] = map[string]any{
+			"type": "json_schema",
+			"json_schema": map[string]any{
+				"name":   "output",
+				"schema": p.request.ResponseSchema,
+				"strict": true,
+			},
+		}
+	} else if p.request.JSONMode {
+		payload["response_format"] = map[string]any{"type": "json_object"}
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {

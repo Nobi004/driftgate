@@ -32,7 +32,7 @@ Implemented now:
 
 Known limitations of the current build:
 
-- Provider request shape is fixed: `max_tokens` and `temperature` are hardcoded per provider, and there is no configurable system prompt or structured-output mode.
+- The `request` block lets a suite reproduce the request your application actually sends: `system_prompt`, `temperature`, `max_tokens`, `seed`, `json_mode`, and `response_schema`. Each provider honours what it supports: Anthropic sends `system` and constrains JSON output through a tool definition; Groq and OpenAI-compatible providers send `response_format`; Ollama uses `format` and `num_predict`.
 - The `http` provider selects a string only. A `response_pointer` that resolves to an object or array is rejected.
 - Cases live in YAML only. There is no CSV or JSONL dataset import.
 - There is no native HTML report and no first-party GitHub Action. Use the CI recipe in [docs/CI_QUICKSTART.md](docs/CI_QUICKSTART.md).

@@ -35,6 +35,36 @@ func IntPtr(v int) *int {
 	return &v
 }
 
+// RequestShape controls the payload Driftgate sends to a provider. It exists so a
+// suite can reproduce the request the application under test actually makes,
+// rather than a fixed shape hardcoded per provider.
+type RequestShape struct {
+	// SystemPrompt is sent as a separate system message where the provider
+	// supports one. Providers without system-message support ignore it.
+	SystemPrompt string
+
+	// Temperature overrides the provider default when set.
+	Temperature *float64
+
+	// MaxTokens caps the generated length when set.
+	MaxTokens *int
+
+	// Seed requests deterministic sampling where the provider supports it.
+	Seed *int
+
+	// JSONMode asks the provider for schema-constrained JSON output. Providers
+	// that cannot guarantee it ignore it.
+	JSONMode bool
+
+	// ResponseSchema is a JSON Schema for structured output. It implies JSONMode.
+	ResponseSchema map[string]any
+}
+
+// RequestShapeEnabled reports whether the shape changes provider defaults.
+func (s RequestShape) RequestShapeEnabled() bool {
+	return s.SystemPrompt != "" || s.Temperature != nil || s.MaxTokens != nil || s.Seed != nil || s.JSONMode || len(s.ResponseSchema) > 0
+}
+
 // Config holds provider-agnostic configuration
 type Config struct {
 	Provider string // "anthropic" | "ollama" | "groq"
@@ -43,6 +73,7 @@ type Config struct {
 	APIKey   string // optional for local providers
 	Timeout  time.Duration
 	HTTP     HTTPConfig
+	Request  RequestShape
 }
 
 type HTTPConfig struct {
