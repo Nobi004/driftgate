@@ -64,7 +64,7 @@ jobs:
   draft:
     needs: verify
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
@@ -103,11 +103,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
+          # Report the environment so a failure names the actual cause.
+          Write-Host "gh: $(Get-Command gh -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)"
+          Write-Host "gh version: $(gh --version 2>&1 | Select-Object -First 1)"
           # Pick the release notes that match the tag being published.
           if ($RELEASE_TAG -notmatch '^v?(\d+)\.(\d+)') { throw "Cannot parse a version from tag '$RELEASE_TAG'" }
           $notes = "docs/releases/v$($Matches[1]).$($Matches[2])-release-notes.md"
+          Write-Host "notes file: $notes (exists: $(Test-Path -LiteralPath $notes))"
           if (-not (Test-Path -LiteralPath $notes)) { throw "No release notes found for $RELEASE_TAG at $notes" }
           # gh does not expand a literal glob, so pass every asset explicitly.
           $assets = @(Get-ChildItem release -File | ForEach-Object { $_.FullName })
+          Write-Host "assets ($($assets.Count)): $($assets -join ', ')"
           if ($assets.Count -eq 0) { throw "No release assets found in release/" }
           gh release create "$RELEASE_TAG" @assets --verify-tag --draft --prerelease --title "DriftGate $RELEASE_TAG" --notes-file $notes
