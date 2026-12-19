@@ -1,2 +1,14 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Source and configuration files are checked out with LF endings on every
+# platform. Without this, a Windows checkout with core.autocrlf=true produces
+# CRLF working-tree files, and gofmt then reports every Go file as
+# unformatted, which makes the formatting check meaningless.
+*.go   text eol=lf
+*.sh   text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+*.ps1  text eol=crlf
