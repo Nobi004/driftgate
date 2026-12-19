@@ -6,10 +6,12 @@ import (
 )
 
 var rootCmd = &cobra.Command{
-	Use:   "driftgate",
-	Short: "Driftgate is a tool for testing infrastructure drift using LLMs",
-	Long: `Driftgate runs your LLM prompts against test suites,
-detects regressions, catches loops, and integrates with CI/CD.`,
+	Use:           "driftgate",
+	Short:         "Driftgate tests expected AI outputs",
+	SilenceUsage:  true,
+	SilenceErrors: true,
+	Long: `Driftgate runs expected-output checks for AI applications
+from YAML suites and reports clear pass/fail results for CI.`,
 }
 
 func init() {
@@ -17,10 +19,13 @@ func init() {
 	viper.SetEnvPrefix("DRIFTGATE")
 	viper.AutomaticEnv()
 
-	rootCmd.PersistentFlags().IntP("concurrency", "c", 5, "max parallel test execution")
-	rootCmd.PersistentFlags().String("provider", "anthropic", "LLM provider (anthropic|ollama|groq)")
-	rootCmd.PersistentFlags().String("model", "claude-haiku-4-5-20251001", "model name")
+	rootCmd.PersistentFlags().IntP("concurrency", "c", 0, "max parallel test execution")
+	rootCmd.PersistentFlags().String("provider", "", "provider (anthropic|groq|ollama|openai-compatible|http)")
+	rootCmd.PersistentFlags().String("model", "", "model name")
 	rootCmd.PersistentFlags().String("base-url", "", "custom API base URL (optional)")
+	rootCmd.PersistentFlags().String("timeout", "", "per-test timeout, for example 30s or 2m")
+	rootCmd.PersistentFlags().Int("repeat", 0, "number of samples per selected test")
+	rootCmd.PersistentFlags().Int("max-requests", 0, "maximum planned requests before refusing a run")
 
 	viper.BindPFlags(rootCmd.PersistentFlags())
 }

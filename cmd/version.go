@@ -6,13 +6,17 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var version = "dev"
+var (
+	version = "dev"
+	commit  = "unknown"
+	date    = "unknown"
+)
 
 var versionCmd = &cobra.Command{
 	Use:   "version",
 	Short: "Print the version of driftgate",
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Printf("driftgate %s\n", version)
+		fmt.Fprintf(cmd.OutOrStdout(), "driftgate %s\ncommit %s\nbuilt %s\n", version, commit, date)
 	},
 }
 
