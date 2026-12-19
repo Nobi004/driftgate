@@ -65,7 +65,7 @@ func (r *Runner) ExecutePlan(ctx context.Context, plan *config.ResolvedSuite, op
 		idx := i
 		tc := tc
 		tasks = append(tasks, func() error {
-			completed := r.executeCase(ctx, tc, plan.Repeat, plan.MaxRetries, plan.Timeout, opts.IncludeOutput)
+			completed := r.executeCase(ctx, tc, plan.Repeat, plan.MaxRetries, plan.Timeout, opts.IncludeOutput, plan.APIKeySource)
 			completed.PromptHash = artifact.Cases[idx].PromptHash
 			completed.AssertionHash = artifact.Cases[idx].AssertionHash
 			artifact.Cases[idx] = completed
@@ -110,7 +110,22 @@ func markUnfinishedCases(artifact *result.RunArtifact, err error) {
 	}
 }
 
-func (r *Runner) executeCase(ctx context.Context, tc config.ResolvedTest, repeat, maxRetries int, timeout time.Duration, includeOutput bool) result.CaseResult {
+// providerFailureMessage explains a provider request failure without leaking
+// the provider payload or the credential value.
+//
+// When the credential came from a known environment variable, that variable is
+// named. A stale exported variable silently shadows the one in .env, because
+// godotenv does not override an existing value, and the resulting failure is
+// otherwise indistinguishable from an endpoint outage.
+func providerFailureMessage(apiKeySource string) string {
+	const base = "provider request failed; check endpoint, credentials, and provider availability"
+	if apiKeySource == "" {
+		return base
+	}
+	return fmt.Sprintf("%s (credential read from %s)", base, apiKeySource)
+}
+
+func (r *Runner) executeCase(ctx context.Context, tc config.ResolvedTest, repeat, maxRetries int, timeout time.Duration, includeOutput bool, apiKeySource string) result.CaseResult {
 	start := time.Now()
 	caseResult := result.CaseResult{
 		ID:      tc.ID,
@@ -122,7 +137,7 @@ func (r *Runner) executeCase(ctx context.Context, tc config.ResolvedTest, repeat
 
 	for sample := 0; sample < repeat; sample++ {
 		sampleCtx, cancel := context.WithTimeout(ctx, timeout)
-		sampleResult := r.executeSample(sampleCtx, tc, sample+1, maxRetries, includeOutput)
+		sampleResult := r.executeSample(sampleCtx, tc, sample+1, maxRetries, includeOutput, apiKeySource)
 		cancel()
 		caseResult.Samples = append(caseResult.Samples, sampleResult)
 		switch sampleResult.Status {
@@ -147,7 +162,7 @@ func (r *Runner) executeCase(ctx context.Context, tc config.ResolvedTest, repeat
 	return caseResult
 }
 
-func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, index, maxRetries int, includeOutput bool) result.SampleResult {
+func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, index, maxRetries int, includeOutput bool, apiKeySource string) result.SampleResult {
 	start := time.Now()
 	sampleResult := result.SampleResult{
 		Index:    index,
@@ -187,7 +202,7 @@ func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, inde
 	}
 	if err != nil {
 		sampleResult.Status = result.StatusError
-		sampleResult.Error = result.Error(result.ErrorProvider, "provider request failed; check endpoint, credentials, and provider availability")
+		sampleResult.Error = result.Error(result.ErrorProvider, providerFailureMessage(apiKeySource))
 		return sampleResult
 	}
 

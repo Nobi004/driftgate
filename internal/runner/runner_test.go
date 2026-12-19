@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/nobi004/driftgate/internal/assertion"
@@ -140,6 +141,52 @@ func TestExecutePlanProviderError(t *testing.T) {
 	}
 	if result.ExitCodeForRun(run) != 3 {
 		t.Fatalf("provider error should map to exit 3")
+	}
+}
+
+// TestExecutePlanProviderErrorNamesCredentialSource covers the diagnostic that
+// tells a user which environment variable supplied the provider credential.
+//
+// A stale exported variable silently shadows the value in .env, because
+// godotenv does not override an existing variable. Without this hint the
+// resulting failure is indistinguishable from an endpoint outage.
+func TestExecutePlanProviderErrorNamesCredentialSource(t *testing.T) {
+	p := &mockProvider{err: errors.New("provider unavailable")}
+	r := New(p, 1)
+
+	plan := testPlan()
+	plan.APIKeySource = "QA_TEST_KEY"
+
+	run, err := r.ExecutePlan(context.Background(), plan, RunOptions{})
+	if err != nil {
+		t.Fatalf("execute failed: %v", err)
+	}
+	if run.Cases[0].Error == nil {
+		t.Fatal("expected a provider error")
+	}
+	if !strings.Contains(run.Cases[0].Error.Message, "QA_TEST_KEY") {
+		t.Fatalf("error should name the credential source, got %q", run.Cases[0].Error.Message)
+	}
+}
+
+// TestExecutePlanProviderErrorOmitsCredentialSource keeps the message usable
+// for providers that do not read a credential, such as the http provider.
+func TestExecutePlanProviderErrorOmitsCredentialSource(t *testing.T) {
+	p := &mockProvider{err: errors.New("provider unavailable")}
+	r := New(p, 1)
+
+	plan := testPlan()
+	plan.APIKeySource = ""
+
+	run, err := r.ExecutePlan(context.Background(), plan, RunOptions{})
+	if err != nil {
+		t.Fatalf("execute failed: %v", err)
+	}
+	if run.Cases[0].Error == nil {
+		t.Fatal("expected a provider error")
+	}
+	if strings.Contains(run.Cases[0].Error.Message, "credential read from") {
+		t.Fatalf("message should not mention a credential source, got %q", run.Cases[0].Error.Message)
 	}
 }
 

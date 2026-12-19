@@ -159,6 +159,10 @@ type ResolvedSuite struct {
 	MinCasePassRate   float64
 	MaxRegressedCases int
 	APIKey            string
+	// APIKeySource names the environment variable the provider credential was
+	// read from. It is recorded so a provider failure can point at the right
+	// variable. The credential value itself is never exposed.
+	APIKeySource string
 	HTTP              HTTPConfig
 	Request           RequestConfig
 	Tests             []ResolvedTest
@@ -471,7 +475,7 @@ func validateSuite(suite *Suite, opts ResolveOptions) (*ResolvedSuite, error) {
 		return nil, fmt.Errorf("planned requests %d exceed max_requests %d", plannedRequests, maxRequests)
 	}
 
-	apiKey, err := resolveAPIKey(suite, providerName, providerExplicit, opts.RequireCredentials)
+	apiKey, apiKeySource, err := resolveAPIKey(suite, providerName, providerExplicit, opts.RequireCredentials)
 	if err != nil {
 		return nil, err
 	}
@@ -490,6 +494,7 @@ func validateSuite(suite *Suite, opts ResolveOptions) (*ResolvedSuite, error) {
 		MinCasePassRate:   minCasePassRate,
 		MaxRegressedCases: maxRegressedCases,
 		APIKey:            apiKey,
+		APIKeySource:      apiKeySource,
 		HTTP:              suite.HTTP,
 		Request:           suite.Request,
 		Tests:             selected,
@@ -540,12 +545,15 @@ func resolvePromptText(tc TestCase, baseDir string, index int) (string, error) {
 	return string(data), nil
 }
 
-func resolveAPIKey(suite *Suite, providerName string, providerExplicit bool, required bool) (string, error) {
+// resolveAPIKey returns the provider credential and the name of the
+// environment variable it was read from. The source name is safe to report in
+// an error; the credential value never is.
+func resolveAPIKey(suite *Suite, providerName string, providerExplicit bool, required bool) (string, string, error) {
 	if providerName == "ollama" {
-		return os.Getenv("OLLAMA_API_KEY"), nil
+		return os.Getenv("OLLAMA_API_KEY"), "OLLAMA_API_KEY", nil
 	}
 	if providerName == "http" {
-		return "", nil
+		return "", "", nil
 	}
 	envName := suite.APIKeyEnv
 	if providerExplicit {
@@ -556,12 +564,13 @@ func resolveAPIKey(suite *Suite, providerName string, providerExplicit bool, req
 	}
 	apiKey := os.Getenv(envName)
 	if apiKey == "" && !providerExplicit {
-		apiKey = suite.APIKey
+		apiKey = os.Getenv("DRIFTGATE_API_KEY")
+		envName = "DRIFTGATE_API_KEY"
 	}
 	if required && apiKey == "" {
-		return "", fmt.Errorf("%s not set", envName)
+		return "", envName, fmt.Errorf("%s not set", envName)
 	}
-	return apiKey, nil
+	return apiKey, envName, nil
 }
 
 func resolveString(name, yamlValue, flagValue string, flagSet bool) (string, bool) {
