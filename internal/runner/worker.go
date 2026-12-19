@@ -3,7 +3,6 @@ package runner
 import (
 	"context"
 	"fmt"
-	// "sync"
 
 	"golang.org/x/sync/errgroup"
 )
@@ -19,26 +18,53 @@ func NewWorkerPool(concurrency int) *WorkerPool {
 
 // Run executes all test cases in parallel, stopping on first fatal error
 func (wp *WorkerPool) Run(ctx context.Context, tasks []func() error) error {
+	if len(tasks) == 0 {
+		return nil
+	}
+	workerCount := wp.concurrency
+	if workerCount > len(tasks) {
+		workerCount = len(tasks)
+	}
+
 	g, ctx := errgroup.WithContext(ctx)
-	sem := make(chan struct{}, wp.concurrency) // semaphore
+	taskCh := make(chan taskItem)
 
-	for i, task := range tasks {
-		i, task := i, task // CAPTURE LOOP VARIABLES — THIS IS CRITICAL
+	for range workerCount {
 		g.Go(func() error {
-			sem <- struct{}{}        // acquire
-			defer func() { <-sem }() // release
-
-			select {
-			case <-ctx.Done():
-				return ctx.Err() // cancelled by parent
-			default:
-				if err := task(); err != nil {
-					return fmt.Errorf("task %d: %w", i, err)
+			for {
+				select {
+				case item, ok := <-taskCh:
+					if !ok {
+						return nil
+					}
+					if err := item.fn(); err != nil {
+						return fmt.Errorf("task %d: %w", item.index, err)
+					}
+				case <-ctx.Done():
+					return ctx.Err()
 				}
-				return nil
 			}
 		})
 	}
 
-	return g.Wait()
+	var dispatchErr error
+sendLoop:
+	for i, task := range tasks {
+		select {
+		case taskCh <- taskItem{index: i, fn: task}:
+		case <-ctx.Done():
+			dispatchErr = ctx.Err()
+			break sendLoop
+		}
+	}
+	close(taskCh)
+	if err := g.Wait(); err != nil {
+		return err
+	}
+	return dispatchErr
+}
+
+type taskItem struct {
+	index int
+	fn    func() error
 }

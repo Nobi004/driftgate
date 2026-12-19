@@ -25,19 +25,19 @@ func NewOllama(cfg Config) (Provider, error) {
 	return &ollamaProvider{
 		model:   cfg.Model,
 		baseURL: baseURL,
-		client:  &http.Client{Timeout: cfg.Timeout},
+		client:  newHTTPClient(cfg.Timeout),
 	}, nil
 }
 
 func (o *ollamaProvider) Name() string { return "ollama" }
 
-func (o *ollamaProvider) Generate(ctx context.Context, prompt string) (Response, error) {
+func (o *ollamaProvider) Generate(ctx context.Context, genReq Request) (Response, error) {
 	start := time.Now()
 
-// Ollama's Generate endpoint
+	// Ollama's Generate endpoint
 	payload := map[string]interface{}{
 		"model":  o.model,
-		"prompt": prompt,
+		"prompt": genReq.Prompt,
 		"stream": false,
 		"options": map[string]interface{}{
 			"temperature": 0.0, // deterministic for testing
@@ -49,13 +49,13 @@ func (o *ollamaProvider) Generate(ctx context.Context, prompt string) (Response,
 		return Response{}, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", o.baseURL+"/api/generate", bytes.NewReader(body))
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", o.baseURL+"/api/generate", bytes.NewReader(body))
 	if err != nil {
 		return Response{}, err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Content-Type", "application/json")
 
-	resp, err := o.client.Do(req)
+	resp, err := o.client.Do(httpReq)
 	if err != nil {
 		return Response{}, fmt.Errorf("ollama request failed: (is ollama running?) %w", err)
 	}
@@ -63,23 +63,23 @@ func (o *ollamaProvider) Generate(ctx context.Context, prompt string) (Response,
 
 	if resp.StatusCode != http.StatusOK {
 		bodyBytes, _ := io.ReadAll(resp.Body)
-		return Response{}, fmt.Errorf("ollama error %d: %s",resp.StatusCode,string(bodyBytes))
+		return Response{}, fmt.Errorf("ollama error %d: %s", resp.StatusCode, string(bodyBytes))
 
 	}
 	var result struct {
-		Response     string   `json:"response"`
-		Done         bool     `json:"done"`
-		EvalCount	 int      `json:"evalCount"` // Tokens Generated 
-		PromptCount	 int      `json:"promptCount"` // Tokens in prompt
+		Response    string `json:"response"`
+		Done        bool   `json:"done"`
+		EvalCount   int    `json:"eval_count"`        // Tokens generated
+		PromptCount int    `json:"prompt_eval_count"` // Tokens in prompt
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return Response{}, err
 	}
 	return Response{
-		Text:	  result.Response,
-		TokensIn: result.PromptCount,
-		TokensOut: result.EvalCount,
+		Text:      result.Response,
+		TokensIn:  IntPtr(result.PromptCount),
+		TokensOut: IntPtr(result.EvalCount),
 		Latency:   time.Since(start),
 		Model:     o.model,
 	}, nil
@@ -90,13 +90,13 @@ func (o *ollamaProvider) Health(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	
+
 	resp, err := o.client.Do(req)
 	if err != nil {
 		return fmt.Errorf("ollama not reachable at %s (run 'ollama serve'): %w", o.baseURL, err)
 	}
 	defer resp.Body.Close()
-	
+
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("ollama health check failed: %d", resp.StatusCode)
 	}
@@ -109,23 +109,23 @@ func (o *ollamaProvider) ListModels(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	
+
 	resp, err := o.client.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	
+
 	var result struct {
 		Models []struct {
 			Name string `json:"name"`
 		} `json:"models"`
 	}
-	
+
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return nil, err
 	}
-	
+
 	models := make([]string, len(result.Models))
 	for i, m := range result.Models {
 		models[i] = m.Name

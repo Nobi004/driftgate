@@ -30,20 +30,20 @@ func NewAnthropic(cfg Config) (Provider, error) {
 		apiKey:  cfg.APIKey,
 		model:   cfg.Model,
 		baseURL: baseURL,
-		client:  &http.Client{Timeout: cfg.Timeout},
+		client:  newHTTPClient(cfg.Timeout),
 	}, nil
 }
 
 func (a *anthropicProvider) Name() string { return "anthropic" }
 
-func (a *anthropicProvider) Generate(ctx context.Context, prompt string) (Response, error) {
+func (a *anthropicProvider) Generate(ctx context.Context, genReq Request) (Response, error) {
 	start := time.Now()
 
 	payload := map[string]interface{}{
 		"model":      a.model,
 		"max_tokens": 1024,
 		"messages": []map[string]string{
-			{"role": "user", "content": prompt},
+			{"role": "user", "content": genReq.Prompt},
 		},
 	}
 
@@ -52,15 +52,15 @@ func (a *anthropicProvider) Generate(ctx context.Context, prompt string) (Respon
 		return Response{}, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", a.baseURL+"/v1/messages", bytes.NewReader(body))
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", a.baseURL+"/v1/messages", bytes.NewReader(body))
 	if err != nil {
 		return Response{}, err
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("x-api-key", a.apiKey)
-	req.Header.Set("anthropic-version", "2023-06-01")
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("x-api-key", a.apiKey)
+	httpReq.Header.Set("anthropic-version", "2023-06-01")
 
-	resp, err := a.client.Do(req)
+	resp, err := a.client.Do(httpReq)
 	if err != nil {
 		return Response{}, fmt.Errorf("anthropic request failed: %w", err)
 	}
@@ -91,8 +91,8 @@ func (a *anthropicProvider) Generate(ctx context.Context, prompt string) (Respon
 
 	return Response{
 		Text:      result.Content[0].Text,
-		TokensIn:  result.Usage.InputTokens,
-		TokensOut: result.Usage.OutputTokens,
+		TokensIn:  IntPtr(result.Usage.InputTokens),
+		TokensOut: IntPtr(result.Usage.OutputTokens),
 		Latency:   time.Since(start),
 		Model:     a.model,
 	}, nil

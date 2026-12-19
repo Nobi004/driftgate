@@ -3,51 +3,35 @@ package runner
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"time"
 
-	"github.com/nobi004/driftgate/internal/assertion"
 	"github.com/nobi004/driftgate/internal/config"
 	"github.com/nobi004/driftgate/internal/provider"
+	"github.com/nobi004/driftgate/internal/result"
 )
 
-// Result holds the outcome of a single test
-type Result struct {
-	Name      string
-	Passed    bool
-	Duration  int64 //ms
-	Error     string
-	Response  string
-	TokensIn  int
-	TokensOut int
-}
 type Runner struct {
 	provider provider.Provider
 	pool     *WorkerPool
 }
 
 type RunOptions struct {
-	SuiteFile string
-	TagFilter string
-	Baseline  bool
-	Model     string
-	Provider  string
-}
-
-type TestResult struct {
-	Name     string    `json:"name"`
-	Passed   bool      `json:"passed"`
-	Duration float64   `json:"duration"`
-	Error    string    `json:"error,omitempty"`
-	Tags     []string  `json:"tags,omitempty"`
-	RunAt    time.Time `json:"run_at"`
+	SuiteFile     string
+	TagFilter     string
+	Baseline      bool
+	Model         string
+	Provider      string
+	CLIVersion    string
+	IncludeOutput bool
 }
 
 type Baseline struct {
-	RunAt   time.Time    `json:"run_at"`
-	Results []TestResult `json:"results"`
+	RunAt   time.Time           `json:"run_at"`
+	Results []result.CaseResult `json:"results"`
 }
 
 func New(p provider.Provider, concurrency int) *Runner {
@@ -57,131 +41,234 @@ func New(p provider.Provider, concurrency int) *Runner {
 	}
 }
 
-func (r *Runner) Execute(ctx context.Context, opts RunOptions) ([]TestResult, error) {
-	suite, err := config.LoadSuite(opts.SuiteFile)
+func (r *Runner) Execute(ctx context.Context, opts RunOptions) (*result.RunArtifact, error) {
+	plan, err := config.ResolveSuite(opts.SuiteFile, config.ResolveOptions{
+		TagFilter:          opts.TagFilter,
+		Model:              opts.Model,
+		ModelSet:           opts.Model != "",
+		Provider:           opts.Provider,
+		ProviderSet:        opts.Provider != "",
+		RequireCredentials: false,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("load suite: %w", err)
 	}
+	return r.ExecutePlan(ctx, plan, opts)
+}
 
-	// CLI flags override suite config
-	if opts.Model != "" {
-		suite.Model = opts.Model
-	}
-	if opts.Provider != "" {
-		suite.Provider = opts.Provider
-	}
+func (r *Runner) ExecutePlan(ctx context.Context, plan *config.ResolvedSuite, opts RunOptions) (*result.RunArtifact, error) {
+	artifact := result.NewRunArtifact(plan, opts.CLIVersion)
+	artifact.SetTag(opts.TagFilter)
 
-	// Build tasks with tag filtering
-	tasks := make([]func() error, 0, len(suite.Tests))
-	results := make([]TestResult, 0, len(suite.Tests))
-
-	for _, tc := range suite.Tests {
-		if tc.Skip {
-			continue
-		}
-
-		// Tag filtering
-		if opts.TagFilter != "" && !hasTag(tc.Tags, opts.TagFilter) {
-			continue
-		}
-
-		idx := len(results)
-		results = append(results, TestResult{
-			Name: tc.Name,
-			Tags: tc.Tags,
-		})
-
+	tasks := make([]func() error, 0, len(plan.Tests))
+	for i, tc := range plan.Tests {
+		idx := i
 		tc := tc
 		tasks = append(tasks, func() error {
-			start := time.Now()
-
-			prompt, err := tc.RenderPrompt()
-			if err != nil {
-				results[idx] = TestResult{
-					Name:     tc.Name,
-					Passed:   false,
-					Duration: time.Since(start).Seconds(),
-					Error:    err.Error(),
-					Tags:     tc.Tags,
-					RunAt:    time.Now(),
-				}
-				return nil
-			}
-
-			resp, err := r.provider.Generate(ctx, prompt)
-			if err != nil {
-				results[idx] = TestResult{
-					Name:     tc.Name,
-					Passed:   false,
-					Duration: time.Since(start).Seconds(),
-					Error:    err.Error(),
-					Tags:     tc.Tags,
-					RunAt:    time.Now(),
-				}
-				return nil
-			}
-
-			// Run assertions
-			passed := true
-			var failReasons []string
-			for _, ac := range tc.Assertions {
-				if ac.Type == "contains" {
-					a := assertion.ContainsAssertion{
-						Value:         ac.Value,
-						CaseSensitive: ac.CaseSensitive,
-						Negate:        ac.Negate,
-					}
-					result := a.Assert(resp.Text)
-					if !result.Passed {
-						passed = false
-						failReasons = append(failReasons, result.Message)
-					}
-				}
-			}
-
-			tr := TestResult{
-				Name:     tc.Name,
-				Passed:   passed,
-				Duration: time.Since(start).Seconds(),
-				Tags:     tc.Tags,
-				RunAt:    time.Now(),
-			}
-			if !passed {
-				tr.Error = strings.Join(failReasons, "; ")
-			}
-			results[idx] = tr
-
+			completed := r.executeCase(ctx, tc, plan.Repeat, plan.MaxRetries, plan.Timeout, opts.IncludeOutput)
+			completed.PromptHash = artifact.Cases[idx].PromptHash
+			completed.AssertionHash = artifact.Cases[idx].AssertionHash
+			artifact.Cases[idx] = completed
 			return nil
 		})
 	}
 
 	if err := r.pool.Run(ctx, tasks); err != nil {
-		return nil, err
+		markUnfinishedCases(artifact, err)
+		artifact.Finish()
+		return artifact, err
 	}
 
-	// Save baseline if requested
+	artifact.Finish()
 	if opts.Baseline {
-		if err := saveBaseline(results); err != nil {
-			return nil, fmt.Errorf("save baseline: %w", err)
+		if err := saveBaseline(artifact); err != nil {
+			return artifact, fmt.Errorf("save baseline: %w", err)
 		}
 	}
 
-	return results, nil
+	return artifact, nil
 }
 
-func hasTag(tags []string, target string) bool {
-	for _, t := range tags {
-		if t == target {
-			return true
+func markUnfinishedCases(artifact *result.RunArtifact, err error) {
+	status := result.StatusError
+	code := result.ErrorInternal
+	message := err.Error()
+	if errors.Is(err, context.Canceled) {
+		status = result.StatusCanceled
+		code = result.StatusCanceled
+		message = context.Canceled.Error()
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		code = result.ErrorTimeout
+		message = context.DeadlineExceeded.Error()
+	}
+	for i := range artifact.Cases {
+		if len(artifact.Cases[i].Samples) == 0 {
+			artifact.Cases[i].Status = status
+			artifact.Cases[i].Error = result.Error(code, message)
 		}
 	}
-	return false
 }
 
-func saveBaseline(results []TestResult) error {
+func (r *Runner) executeCase(ctx context.Context, tc config.ResolvedTest, repeat, maxRetries int, timeout time.Duration, includeOutput bool) result.CaseResult {
+	start := time.Now()
+	caseResult := result.CaseResult{
+		ID:      tc.ID,
+		Name:    tc.Name,
+		Tags:    append([]string(nil), tc.Tags...),
+		Status:  result.StatusPass,
+		Samples: make([]result.SampleResult, 0, repeat),
+	}
+
+	for sample := 0; sample < repeat; sample++ {
+		sampleCtx, cancel := context.WithTimeout(ctx, timeout)
+		sampleResult := r.executeSample(sampleCtx, tc, sample+1, maxRetries, includeOutput)
+		cancel()
+		caseResult.Samples = append(caseResult.Samples, sampleResult)
+		switch sampleResult.Status {
+		case result.StatusError:
+			caseResult.Status = result.StatusError
+			caseResult.Error = sampleResult.Error
+		case result.StatusFail:
+			if caseResult.Status == result.StatusPass {
+				caseResult.Status = result.StatusFail
+				caseResult.Error = sampleResult.Error
+			}
+		case result.StatusCanceled:
+			caseResult.Status = result.StatusCanceled
+			caseResult.Error = sampleResult.Error
+		}
+		if sampleResult.Status == result.StatusError || sampleResult.Status == result.StatusCanceled {
+			break
+		}
+	}
+
+	caseResult.DurationMS = time.Since(start).Milliseconds()
+	return caseResult
+}
+
+func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, index, maxRetries int, includeOutput bool) result.SampleResult {
+	start := time.Now()
+	sampleResult := result.SampleResult{
+		Index:    index,
+		Status:   result.StatusPass,
+		Attempts: 1,
+	}
+
+	var resp provider.Response
+	var err error
+	for attempt := 1; attempt <= maxRetries+1; attempt++ {
+		if ctx.Err() != nil {
+			status, code := contextErrorStatus(ctx.Err())
+			sampleResult.Status = status
+			sampleResult.Error = result.Error(code, ctx.Err().Error())
+			return sampleResult
+		}
+		sampleResult.Attempts = attempt
+		resp, err = r.provider.Generate(ctx, provider.Request{Prompt: tc.RenderedPrompt})
+		sampleResult.DurationMS = time.Since(start).Milliseconds()
+		if err == nil {
+			break
+		}
+		if ctx.Err() != nil {
+			status, code := contextErrorStatus(ctx.Err())
+			sampleResult.Status = status
+			sampleResult.Error = result.Error(code, ctx.Err().Error())
+			return sampleResult
+		}
+		if attempt <= maxRetries {
+			if sleepErr := sleepWithContext(ctx, retryDelay(attempt)); sleepErr != nil {
+				status, code := contextErrorStatus(sleepErr)
+				sampleResult.Status = status
+				sampleResult.Error = result.Error(code, sleepErr.Error())
+				return sampleResult
+			}
+		}
+	}
+	if err != nil {
+		sampleResult.Status = result.StatusError
+		sampleResult.Error = result.Error(result.ErrorProvider, "provider request failed; check endpoint, credentials, and provider availability")
+		return sampleResult
+	}
+
+	if includeOutput {
+		output, truncated := truncate(resp.Text, 8*1024)
+		sampleResult.Content = &result.SampleContent{Output: output, OutputTruncated: truncated}
+	}
+	sampleResult.ActualModel = resp.Model
+	sampleResult.TokensIn = resp.TokensIn
+	sampleResult.TokensOut = resp.TokensOut
+
+	for assertionIndex, a := range tc.Compiled {
+		outcome := a.Assert(resp.Text)
+		assertionStatus := result.StatusPass
+		assertionCode := outcome.Code
+		if assertionCode == "" {
+			assertionCode = "assertion_passed"
+		}
+		message := "assertion passed"
+		if !outcome.Passed {
+			assertionStatus = result.StatusFail
+			if assertionCode == "" {
+				assertionCode = "assertion_failed"
+			}
+			message = safeAssertionMessage(a.Name())
+			sampleResult.Status = result.StatusFail
+			sampleResult.Error = result.Error(result.ErrorAssertion, message)
+		}
+		sampleResult.Assertions = append(sampleResult.Assertions, result.AssertionOutcome{
+			Index:   assertionIndex + 1,
+			Type:    a.Name(),
+			Passed:  assertionStatus == result.StatusPass,
+			Code:    assertionCode,
+			Message: message,
+		})
+	}
+
+	return sampleResult
+}
+
+func contextErrorStatus(err error) (string, string) {
+	if errors.Is(err, context.Canceled) {
+		return result.StatusCanceled, result.StatusCanceled
+	}
+	return result.StatusError, result.ErrorTimeout
+}
+
+func retryDelay(attempt int) time.Duration {
+	delay := 250 * time.Millisecond * time.Duration(1<<(attempt-1))
+	if delay > time.Second {
+		return time.Second
+	}
+	return delay
+}
+
+func sleepWithContext(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func safeAssertionMessage(assertionType string) string {
+	return fmt.Sprintf("%s assertion failed", assertionType)
+}
+
+func truncate(value string, limit int) (string, bool) {
+	if len(value) <= limit {
+		return value, false
+	}
+	return strings.ToValidUTF8(value[:limit], ""), true
+}
+
+func saveBaseline(run *result.RunArtifact) error {
 	baseline := Baseline{
-		RunAt:   time.Now(),
-		Results: results,
+		RunAt:   time.Now().UTC(),
+		Results: run.Cases,
 	}
 
 	data, err := json.MarshalIndent(baseline, "", "  ")
@@ -189,7 +276,13 @@ func saveBaseline(results []TestResult) error {
 		return err
 	}
 
-	return os.WriteFile(".driftgate/baseline.json", data, 0644)
+	file, err := os.OpenFile(".driftgate/baseline.json", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	_, err = file.Write(data)
+	return err
 }
 
 func LoadBaseline() (*Baseline, error) {

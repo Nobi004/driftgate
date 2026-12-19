@@ -30,13 +30,13 @@ func NewGroq(cfg Config) (Provider, error) {
 		apiKey:  cfg.APIKey,
 		model:   cfg.Model,
 		baseURL: baseURL,
-		client:  &http.Client{Timeout: cfg.Timeout},
+		client:  newHTTPClient(cfg.Timeout),
 	}, nil
 }
 
 func (g *groqProvider) Name() string { return "groq" }
 
-func (g *groqProvider) Generate(ctx context.Context, prompt string) (Response, error) {
+func (g *groqProvider) Generate(ctx context.Context, genReq Request) (Response, error) {
 	start := time.Now()
 
 	payload := map[string]interface{}{
@@ -44,7 +44,7 @@ func (g *groqProvider) Generate(ctx context.Context, prompt string) (Response, e
 		"max_tokens":  1024,
 		"temperature": 0.0, // deterministic for testing
 		"messages": []map[string]string{
-			{"role": "user", "content": prompt},
+			{"role": "user", "content": genReq.Prompt},
 		},
 	}
 
@@ -53,14 +53,14 @@ func (g *groqProvider) Generate(ctx context.Context, prompt string) (Response, e
 		return Response{}, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", g.baseURL+"/chat/completions", bytes.NewReader(body))
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", g.baseURL+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return Response{}, err
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+g.apiKey)
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Authorization", "Bearer "+g.apiKey)
 
-	resp, err := g.client.Do(req)
+	resp, err := g.client.Do(httpReq)
 	if err != nil {
 		return Response{}, fmt.Errorf("groq request failed: %w", err)
 	}
@@ -93,8 +93,8 @@ func (g *groqProvider) Generate(ctx context.Context, prompt string) (Response, e
 
 	return Response{
 		Text:      result.Choices[0].Message.Content,
-		TokensIn:  result.Usage.PromptTokens,
-		TokensOut: result.Usage.CompletionTokens,
+		TokensIn:  IntPtr(result.Usage.PromptTokens),
+		TokensOut: IntPtr(result.Usage.CompletionTokens),
 		Latency:   time.Since(start),
 		Model:     g.model,
 	}, nil

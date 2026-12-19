@@ -2,10 +2,11 @@ package report
 
 import (
 	"fmt"
+	"io"
 	"strings"
 
-	"github.com/nobi004/driftgate/internal/runner"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/nobi004/driftgate/internal/result"
 )
 
 var (
@@ -15,31 +16,53 @@ var (
 	tagStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("243"))
 )
 
-func PrintResults(results []runner.TestResult) {
-	passed := 0
-	failed := 0
-
-	for _, r := range results {
+func PrintRun(w io.Writer, run *result.RunArtifact) {
+	for _, c := range run.Cases {
 		tags := ""
-		if len(r.Tags) > 0 {
-			tags = tagStyle.Render(fmt.Sprintf(" [%s]", strings.Join(r.Tags, ", ")))
+		if len(c.Tags) > 0 {
+			tags = tagStyle.Render(fmt.Sprintf(" [%s]", strings.Join(c.Tags, ", ")))
 		}
 
-		if r.Passed {
-			fmt.Printf("%s %s%s (%.2fs)\n",
-				passStyle.Render("\u2713"), r.Name, tags, r.Duration)
-			passed++
-		} else {
-			fmt.Printf("%s %s%s (%.2fs)\n",
-				failStyle.Render("\u2717"), r.Name, tags, r.Duration)
-			if r.Error != "" {
-				fmt.Printf("  %s\n", failStyle.Render(r.Error))
-			}
-			failed++
+		switch c.Status {
+		case result.StatusPass:
+			fmt.Fprintf(w, "%s %s%s (%.2fs)\n",
+				passStyle.Render("\u2713"), c.Name, tags, float64(c.DurationMS)/1000)
+		case result.StatusFail:
+			fmt.Fprintf(w, "%s %s%s (%.2fs)\n",
+				failStyle.Render("\u2717"), c.Name, tags, float64(c.DurationMS)/1000)
+			printError(w, c.Error)
+		case result.StatusError:
+			fmt.Fprintf(w, "%s %s%s (%.2fs)\n",
+				failStyle.Render("\u2717"), c.Name, tags, float64(c.DurationMS)/1000)
+			printError(w, c.Error)
+		case result.StatusCanceled:
+			fmt.Fprintf(w, "%s %s%s (%.2fs)\n",
+				failStyle.Render("!"), c.Name, tags, float64(c.DurationMS)/1000)
+			printError(w, c.Error)
+		default:
+			fmt.Fprintf(w, "%s %s%s (%.2fs)\n",
+				failStyle.Render("?"), c.Name, tags, float64(c.DurationMS)/1000)
 		}
 	}
 
-	total := passed + failed
-	fmt.Printf("\n%s %d/%d passed\n",
-		infoStyle.Render("\u2192"), passed, total)
+	total := run.Summary.Passed + run.Summary.Failed + run.Summary.Errored + run.Summary.Canceled
+	fmt.Fprintf(w, "\n%s %d/%d passed", infoStyle.Render("\u2192"), run.Summary.Passed, total)
+	if run.Summary.Errored > 0 {
+		fmt.Fprintf(w, ", %d error(s)", run.Summary.Errored)
+	}
+	if run.Summary.Skipped > 0 {
+		fmt.Fprintf(w, ", %d skipped", run.Summary.Skipped)
+	}
+	fmt.Fprintln(w)
+}
+
+func printError(w io.Writer, err *result.ErrorDetail) {
+	if err == nil || err.Message == "" {
+		return
+	}
+	if err.Code != "" {
+		fmt.Fprintf(w, "  %s: %s\n", failStyle.Render(err.Code), failStyle.Render(err.Message))
+		return
+	}
+	fmt.Fprintf(w, "  %s\n", failStyle.Render(err.Message))
 }
