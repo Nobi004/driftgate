@@ -104,7 +104,10 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           # Pick the release notes that match the tag being published.
-          $majorMinor = "$RELEASE_TAG".TrimStart('v').Split('.')[0..1] -join '.'
-          $notes = "docs/releases/v$majorMinor-release-notes.md"
+          if ($RELEASE_TAG -notmatch '^v?(\d+)\.(\d+)') { throw "Cannot parse a version from tag '$RELEASE_TAG'" }
+          $notes = "docs/releases/v$($Matches[1]).$($Matches[2])-release-notes.md"
           if (-not (Test-Path -LiteralPath $notes)) { throw "No release notes found for $RELEASE_TAG at $notes" }
-          gh release create "$RELEASE_TAG" release/* --verify-tag --draft --prerelease --title "DriftGate $RELEASE_TAG" --notes-file $notes
+          # gh does not expand a literal glob, so pass every asset explicitly.
+          $assets = @(Get-ChildItem release -File | ForEach-Object { $_.FullName })
+          if ($assets.Count -eq 0) { throw "No release assets found in release/" }
+          gh release create "$RELEASE_TAG" @assets --verify-tag --draft --prerelease --title "DriftGate $RELEASE_TAG" --notes-file $notes
