@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    timeout-minutes: 15
+    name: Test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test -count=1 -timeout 120s ./...
+      - run: go vet ./...
+      - run: go build -buildvcs=false -o driftgate .
+        if: runner.os != 'Windows'
+      - run: go build -buildvcs=false -o driftgate.exe .
+        if: runner.os == 'Windows'
+      - run: ./driftgate demo
+        if: runner.os != 'Windows'
+      - run: .\driftgate.exe demo
+        if: runner.os == 'Windows'
+
+  race:
+    timeout-minutes: 15
+    name: Race
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test -race -timeout 180s ./...
