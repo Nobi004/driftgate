@@ -100,7 +100,8 @@ jobs:
       - name: Create draft only
         shell: pwsh
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          # GITHUB_* is a reserved prefix; the runner does not expose it to steps.
+          RELEASE_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           # Pick the release notes that match the tag being published.
@@ -108,4 +109,4 @@ jobs:
           $notes = "docs/releases/v$($Matches[1]).$($Matches[2])-release-notes.md"
           # Create the draft through the REST API rather than the gh CLI, so the
           # step does not depend on gh being on PATH under pwsh.
-          ./scripts/create-draft-release.ps1 -Tag "$RELEASE_TAG" -NotesFile "$notes" -AssetDir release -Token $env:GITHUB_TOKEN
+          ./scripts/create-draft-release.ps1 -Tag "$RELEASE_TAG" -NotesFile "$notes" -AssetDir release -Token $env:RELEASE_TOKEN

@@ -2,10 +2,13 @@ param(
   [Parameter(Mandatory = $true)][string]$Tag,
   [Parameter(Mandatory = $true)][string]$NotesFile,
   [Parameter(Mandatory = $true)][string]$AssetDir,
-  [Parameter(Mandatory = $true)][string]$Token,
+  [AllowEmptyString()][string]$Token,
   [string]$Title
 )
 $ErrorActionPreference = 'Stop'
+
+# An empty token would otherwise surface as an opaque parameter binding error.
+if (-not $Token) { throw 'A release token is required. Pass -Token with a non-empty value.' }
 
 if (-not $Title) { $Title = "DriftGate $Tag" }
 
