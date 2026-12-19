@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nobi004/driftgate/docs/schemas/comparison.schema.json",
+  "title": "Driftgate comparison artifact",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "comparison_id",
+    "created_at",
+    "suite_id",
+    "baseline_run_id",
+    "candidate_run_id",
+    "status"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "kind": { "const": "comparison" },
+    "comparison_id": { "type": "string", "minLength": 1 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "suite_id": { "type": "string", "minLength": 1 },
+    "baseline_run_id": { "type": "string", "minLength": 1 },
+    "candidate_run_id": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["pass", "fail", "incompatible", "error"] },
+    "differences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1 },
+          "message": { "type": "string" },
+          "case_id": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

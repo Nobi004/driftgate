@@ -1,0 +1,56 @@
+version: 1
+suite_id: invoice-extraction
+provider: groq
+model: openai/gpt-oss-20b
+timeout: 30s
+concurrency: 2
+repeat: 1
+max_requests: 20
+retry:
+  max_retries: 2
+
+tests:
+  - id: extracts-invoice-total
+    name: Invoice total extraction
+    tags: [extraction, json]
+    prompt: |
+      Extract invoice fields from this text and return only JSON.
+
+      Invoice INV-1042 from Acme Ltd is due on 2026-10-15.
+      The total due is USD 349.50.
+    assertions:
+      - type: is_json
+      - type: json_schema
+        schema:
+          type: object
+          additionalProperties: false
+          required: [invoice_id, vendor, currency, total, due_date]
+          properties:
+            invoice_id:
+              const: INV-1042
+            vendor:
+              const: Acme Ltd
+            currency:
+              const: USD
+            total:
+              const: 349.5
+            due_date:
+              const: "2026-10-15"
+
+  - id: extracts-customer-email
+    name: Customer email extraction
+    tags: [extraction, json]
+    prompt: |
+      Extract the customer email from this message and return only JSON.
+
+      Hi team, please contact Mina at mina.rahman@example.com about the upgrade.
+    assertions:
+      - type: is_json
+      - type: json_schema
+        schema:
+          type: object
+          additionalProperties: false
+          required: [email]
+          properties:
+            email:
+              const: mina.rahman@example.com

@@ -1,0 +1,35 @@
+version: 1
+suite_id: support-ticket-classification
+provider: groq
+model: openai/gpt-oss-20b
+timeout: 30s
+concurrency: 3
+repeat: 1
+max_requests: 25
+retry:
+  max_retries: 2
+
+tests:
+  - id: refund-routes-to-billing
+    name: Refund request routes to billing
+    tags: [smoke, routing]
+    prompt: "Classify this support ticket into one label: billing, support, sales. Ticket: Please refund my last invoice. Return only the label."
+    assertions:
+      - type: one_of
+        values: [billing]
+
+  - id: crash-routes-to-support
+    name: Crash report routes to support
+    tags: [routing]
+    prompt: "Classify this support ticket into one label: billing, support, sales. Ticket: The app crashes after login. Return only the label."
+    assertions:
+      - type: one_of
+        values: [support]
+
+  - id: quote-routes-to-sales
+    name: Quote request routes to sales
+    tags: [routing]
+    prompt: "Classify this support ticket into one label: billing, support, sales. Ticket: I need pricing for ten seats. Return only the label."
+    assertions:
+      - type: one_of
+        values: [sales]

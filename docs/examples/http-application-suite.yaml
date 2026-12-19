@@ -1,0 +1,42 @@
+version: 1
+suite_id: app-endpoint-contract
+provider: http
+timeout: 15s
+concurrency: 2
+repeat: 1
+max_requests: 20
+retry:
+  max_retries: 0
+http:
+  url: https://staging.example.com/api/ai/reply
+  headers:
+    Authorization:
+      env: APP_TEST_TOKEN
+      prefix: "Bearer "
+  body:
+    prompt: "{{.Prompt}}"
+    test_mode: true
+  response_pointer: /answer
+
+tests:
+  - id: refund-route
+    name: Refund reaches billing workflow
+    tags: [http, routing]
+    prompt: "I need a refund for my last invoice."
+    assertions:
+      - type: equals
+        value: billing
+
+  - id: status-json
+    name: Endpoint can return status JSON text
+    tags: [http, json]
+    prompt: "Return a compact JSON object with status ok."
+    assertions:
+      - type: is_json
+      - type: json_schema
+        schema:
+          type: object
+          required: [status]
+          properties:
+            status:
+              const: ok

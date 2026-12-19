@@ -1,0 +1,74 @@
+# CI with a Pinned DriftGate Release
+
+Use this recipe after the selected release assets are published and verified. `v0.2.0-rc.1` below is an example candidate name, not a claim that it exists remotely. Replace it with the reviewed published version and commit that choice.
+
+First run a representative suite locally and accept its passing live artifact:
+
+```bash
+driftgate validate .driftgate/suite.yaml
+driftgate run .driftgate/suite.yaml --output artifacts/initial.json
+driftgate baseline accept artifacts/initial.json --path .driftgate/baseline.json
+```
+
+Review and commit the suite and baseline. This repository ignores `.driftgate/` by default; use a tracked project-specific location or deliberately adjust that ignore rule. Treat assertions, policies, and baselines as reviewed release configuration. A failing candidate must never approve itself.
+
+Example for trusted main-branch code against your HTTPS application endpoint:
+
+```yaml
+name: AI release gate
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      DRIFTGATE_VERSION: v0.2.0-rc.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install reviewed release
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset="driftgate-${DRIFTGATE_VERSION}-linux-amd64.tar.gz"
+          base="https://github.com/nobi004/driftgate/releases/download/${DRIFTGATE_VERSION}"
+          mkdir -p "$RUNNER_TEMP/driftgate"
+          cd "$RUNNER_TEMP/driftgate"
+          curl --fail --location --proto '=https' --tlsv1.2 "$base/$asset" -o "$asset"
+          curl --fail --location --proto '=https' --tlsv1.2 "$base/SHA256SUMS" -o SHA256SUMS
+          awk -v asset="$asset" '$2 == asset {print}' SHA256SUMS > selected.sha256
+          test "$(wc -l < selected.sha256)" -eq 1
+          sha256sum -c selected.sha256
+          tar -xzf "$asset"
+          ./driftgate version
+          echo "$RUNNER_TEMP/driftgate" >> "$GITHUB_PATH"
+      - name: Validate offline
+        run: driftgate validate .driftgate/suite.yaml
+      - name: Gate candidate
+        run: >-
+          driftgate run .driftgate/suite.yaml
+          --compare .driftgate/baseline.json
+          --output artifacts/run.json
+          --markdown artifacts/run.md
+          --junit artifacts/junit.xml
+          --compare-output artifacts/comparison.json
+        env:
+          APP_API_TOKEN: ${{ secrets.APP_API_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: driftgate-reports
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
+```
+
+Configure `APP_API_TOKEN` through your CI secret store and reference it in the suite's HTTP header configuration. Local fixtures and offline validation need no hosted provider keys. An assertion/comparison failure remains a failed job; report upload does not turn it green.
+
+For pull requests from untrusted contributors, run offline validation or fixtures without secrets. Do not use `pull_request_target` to execute PR code with secrets. A protected predeployment workflow can run the secret-backed gate after review. Require review for baseline, suite policy, and workflow changes; the CLI cannot enforce repository ownership policies.
+
+When a model or endpoint changes intentionally, review an explicit `--allow-target-change` comparison before accepting a replacement baseline. Changed assertions, repeat counts, and policies need separate reviewed baseline approval.

@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nobi004/driftgate/docs/schemas/run.schema.json",
+  "title": "Driftgate run artifact",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "run_id",
+    "suite_id",
+    "cli_version",
+    "created_at",
+    "finished_at",
+    "execution_mode",
+    "hash_version",
+    "contract_hash",
+    "config",
+    "target",
+    "selection",
+    "cases",
+    "summary",
+    "verdict"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "kind": { "const": "run" },
+    "run_id": { "type": "string", "minLength": 1 },
+    "suite_id": { "type": "string", "minLength": 1 },
+    "cli_version": { "type": "string", "minLength": 1 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "finished_at": { "type": "string", "format": "date-time" },
+    "execution_mode": { "enum": ["live", "recorded_demo"] },
+    "hash_version": { "const": 2 },
+    "contract_hash": { "type": "string", "minLength": 1 },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timeout_ms", "concurrency", "repeat", "max_requests", "max_retries", "policy"],
+      "properties": {
+        "timeout_ms": { "type": "integer", "minimum": 1 },
+        "concurrency": { "type": "integer", "minimum": 1 },
+        "repeat": { "type": "integer", "minimum": 1 },
+        "max_requests": { "type": "integer", "minimum": 1 },
+        "max_retries": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min_case_pass_rate", "max_regressed_cases"],
+          "properties": {
+            "min_case_pass_rate": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+            "max_regressed_cases": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "requested_model", "target_hash"],
+      "properties": {
+        "provider": { "type": "string", "minLength": 1 },
+        "requested_model": { "type": "string", "minLength": 1 },
+        "actual_models": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "endpoint_hash": { "type": "string" },
+        "target_hash": { "type": "string", "minLength": 1 }
+      }
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case_ids", "tag"],
+      "properties": {
+        "case_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "skipped_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "tag": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/case" }
+    },
+    "summary": { "$ref": "#/$defs/summary" },
+    "verdict": { "$ref": "#/$defs/verdict" }
+  },
+  "$defs": {
+    "status": {
+      "enum": ["pass", "fail", "error", "skipped", "canceled"]
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "status",
+        "passed_samples",
+        "evaluated_samples",
+        "pass_rate",
+        "observed_flaky",
+        "prompt_hash",
+        "assertion_hash",
+        "duration_ms",
+        "latency"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "status": { "$ref": "#/$defs/status" },
+        "passed_samples": { "type": "integer", "minimum": 0 },
+        "evaluated_samples": { "type": "integer", "minimum": 0 },
+        "pass_rate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "observed_flaky": { "type": "boolean" },
+        "prompt_hash": { "type": "string", "minLength": 1 },
+        "assertion_hash": { "type": "string", "minLength": 1 },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "latency": { "$ref": "#/$defs/latency" },
+        "error": { "$ref": "#/$defs/error" },
+        "samples": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sample" }
+        }
+      }
+    },
+    "sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "status", "duration_ms", "attempts", "tokens_in", "tokens_out"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 1 },
+        "status": { "$ref": "#/$defs/status" },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "attempts": { "type": "integer", "minimum": 1 },
+        "actual_model": { "type": "string" },
+        "tokens_in": { "type": ["integer", "null"], "minimum": 0 },
+        "tokens_out": { "type": ["integer", "null"], "minimum": 0 },
+        "error": { "$ref": "#/$defs/error" },
+        "assertions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/assertion" }
+        },
+        "content": { "$ref": "#/$defs/content" }
+      }
+    },
+    "assertion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "type", "passed", "code"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 1 },
+        "type": { "type": "string", "minLength": 1 },
+        "passed": { "type": "boolean" },
+        "code": { "type": "string", "minLength": 1 },
+        "message": { "type": "string" }
+      }
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["output_truncated"],
+      "properties": {
+        "output": { "type": "string" },
+        "output_truncated": { "type": "boolean" }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "message": { "type": "string" },
+        "http_status": { "type": ["integer", "null"] }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passed",
+        "failed",
+        "errored",
+        "skipped",
+        "canceled",
+        "filtered",
+        "samples",
+        "attempts",
+        "duration_ms",
+        "tokens_in",
+        "tokens_out",
+        "usage_complete",
+        "latency"
+      ],
+      "properties": {
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "errored": { "type": "integer", "minimum": 0 },
+        "skipped": { "type": "integer", "minimum": 0 },
+        "canceled": { "type": "integer", "minimum": 0 },
+        "filtered": { "type": "integer", "minimum": 0 },
+        "samples": { "type": "integer", "minimum": 0 },
+        "attempts": { "type": "integer", "minimum": 0 },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "tokens_in": { "type": "integer", "minimum": 0 },
+        "tokens_out": { "type": "integer", "minimum": 0 },
+        "usage_complete": { "type": "boolean" },
+        "latency": { "$ref": "#/$defs/latency" }
+      }
+    },
+    "latency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sample_count", "p50_ms", "p95_ms"],
+      "properties": {
+        "sample_count": { "type": "integer", "minimum": 0 },
+        "p50_ms": { "type": ["integer", "null"], "minimum": 0 },
+        "p95_ms": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passed"],
+      "properties": {
+        "passed": { "type": "boolean" },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "minLength": 1 },
+              "message": { "type": "string" },
+              "case_id": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    }
+  }
+}

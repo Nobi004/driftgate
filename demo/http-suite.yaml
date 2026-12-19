@@ -1,0 +1,38 @@
+version: 1
+suite_id: driftgate-http-demo
+provider: http
+timeout: 5s
+concurrency: 2
+repeat: 1
+max_requests: 10
+retry:
+  max_retries: 0
+http:
+  url: http://localhost:18080/respond
+  body:
+    prompt: "{{.Prompt}}"
+  response_pointer: /text
+
+tests:
+  - id: greeting
+    name: Greeting response
+    tags: [smoke]
+    prompt: "Say hello"
+    assertions:
+      - type: contains
+        value: "hello"
+        case_sensitive: false
+
+  - id: json-contract
+    name: JSON contract response
+    tags: [smoke]
+    prompt: "Return status JSON"
+    assertions:
+      - type: is_json
+      - type: json_schema
+        schema:
+          type: object
+          required: [status]
+          properties:
+            status:
+              const: ok

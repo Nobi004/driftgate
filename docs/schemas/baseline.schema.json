@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nobi004/driftgate/docs/schemas/baseline.schema.json",
+  "title": "Driftgate baseline artifact",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema_version",
+    "kind",
+    "run_id",
+    "suite_id",
+    "cli_version",
+    "created_at",
+    "finished_at",
+    "execution_mode",
+    "hash_version",
+    "contract_hash",
+    "config",
+    "target",
+    "selection",
+    "cases",
+    "summary",
+    "verdict"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "kind": { "const": "baseline" },
+    "run_id": { "type": "string", "minLength": 1 },
+    "suite_id": { "type": "string", "minLength": 1 },
+    "cli_version": { "type": "string", "minLength": 1 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "finished_at": { "type": "string", "format": "date-time" },
+    "execution_mode": { "const": "live" },
+    "hash_version": { "const": 2 },
+    "contract_hash": { "type": "string", "minLength": 1 },
+    "config": { "type": "object" },
+    "target": { "type": "object" },
+    "selection": { "type": "object" },
+    "cases": { "type": "array" },
+    "summary": { "type": "object" },
+    "verdict": {
+      "type": "object",
+      "required": ["passed"],
+      "properties": {
+        "passed": { "const": true }
+      }
+    }
+  }
+}
