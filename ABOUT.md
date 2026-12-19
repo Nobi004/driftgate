@@ -83,14 +83,13 @@ Run Driftgate in your pipeline before deploying an LLM-powered feature. If tests
 Switching from one model to another? Run the same test suite to verify behavior is consistent.
 
 ```bash
-driftgate run --model llama-3.1-8b-instant
+driftgate run --model openai/gpt-oss-20b
 ```
-**Groq Free Tier:** Groq offers a generous free tier with `llama-3.1-8b-instant` — perfect for testing without API costs. Models available:
+**Groq:** Groq supports fast hosted models that are useful for regression testing. Current model options include:
 
-- `llama-3.1-8b-instant` — Fast, free tier
-- `llama3-70b-8192` — Larger, more capable
-- `mixtral-8x7b-32768` — Long context (32K)
-- `gemma-7b-it` / `gemma2-9b-it` — Google's Gemma models
+- `openai/gpt-oss-20b` — Fast current default
+- `openai/gpt-oss-120b` — Larger production model
+- `qwen/qwen3.6-27b` — Preview model
 
 ### 5. Regression Detection
 

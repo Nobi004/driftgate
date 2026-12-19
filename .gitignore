@@ -2,3 +2,10 @@
 .driftgate/
 *.exe
 VIDEO_SCRIPT.md
+.codex-go-cache/
+.codex-smoke/
+.release-check/
+dist/
+
+# Personal, unrelated to the project source
+MD_*.docx
