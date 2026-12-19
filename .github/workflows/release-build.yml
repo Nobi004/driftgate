@@ -98,6 +98,7 @@ jobs:
           }
           $checksums | Sort-Object | Set-Content release/SHA256SUMS -Encoding ascii
       - name: Create draft only
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
