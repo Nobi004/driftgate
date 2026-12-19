@@ -40,3 +40,37 @@ tests:
           properties:
             status:
               const: ok
+
+# An endpoint that returns an object can be validated directly. Point
+# response_pointer at the object, and the value is serialised as canonical
+# JSON with sorted keys so the schema assertion sees a stable document.
+#
+# For the endpoint above, add a second suite that points at the object:
+#
+#   http:
+#     url: https://staging.example.com/api/ai/reply
+#     headers:
+#       Authorization:
+#         env: APP_TEST_TOKEN
+#         prefix: "Bearer "
+#     body:
+#       prompt: "{{.Prompt}}"
+#       test_mode: true
+#     response_pointer: /result
+#
+#   tests:
+#     - id: extract-label
+#       name: Result carries the routing label
+#       prompt: "I need a refund for my last invoice."
+#       assertions:
+#         - type: json_schema
+#           schema:
+#             type: object
+#             required: [label, urgent]
+#             properties:
+#               label:
+#                 type: string
+#                 enum: [billing, support, sales]
+#               urgent:
+#                 type: boolean
+#             additionalProperties: false

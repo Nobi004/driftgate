@@ -95,11 +95,40 @@ func (p *httpProvider) Generate(ctx context.Context, req Request) (Response, err
 	if err != nil {
 		return Response{}, err
 	}
-	text, ok := selected.(string)
-	if !ok {
-		return Response{}, fmt.Errorf("http.response_pointer must select a string")
+	text, err := renderSelectedValue(selected)
+	if err != nil {
+		return Response{}, err
 	}
 	return Response{Text: text, Latency: time.Since(start)}, nil
+}
+
+// renderSelectedValue converts the value a response pointer selected into the
+// text that assertions evaluate.
+//
+// A string is returned unchanged, which preserves the existing behaviour for
+// endpoints that return a bare string. Any other JSON value is serialised as
+// canonical JSON: object keys are sorted and numbers keep their original
+// literal form, so the same response always produces the same text.
+func renderSelectedValue(selected any) (string, error) {
+	if text, ok := selected.(string); ok {
+		return text, nil
+	}
+	encoded, err := canonicalJSON(selected)
+	if err != nil {
+		return "", err
+	}
+	return encoded, nil
+}
+
+// canonicalJSON serialises a decoded JSON value deterministically.
+// encoding/json emits object keys in sorted order, so the same response
+// always produces the same text.
+func canonicalJSON(value any) (string, error) {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return "", fmt.Errorf("encode selected response value: %w", err)
+	}
+	return string(encoded), nil
 }
 
 func (p *httpProvider) Health(ctx context.Context) error {

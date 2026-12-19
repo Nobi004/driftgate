@@ -344,3 +344,93 @@ func TestInterrupt(t *testing.T) {
 		t.Fatal("requests continued after cancellation")
 	}
 }
+
+func TestObjectResponseSupportsSchemaAssertion(t *testing.T) {
+	dir := t.TempDir()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The endpoint returns an object, not a bare string. Keys are returned
+		// in a different order than the canonical serialisation to prove the
+		// assertion is not order-sensitive.
+		fmt.Fprint(w, `{"urgent":true,"label":"billing"}`)
+	}))
+	defer server.Close()
+
+	put(t, dir, "suite.yaml", fmt.Sprintf(`version: 1
+suite_id: object-response
+provider: http
+timeout: 2s
+concurrency: 1
+repeat: 1
+max_requests: 10
+retry: {max_retries: 0}
+http:
+  url: %q
+  body: {prompt: "{{.Prompt}}"}
+tests:
+  - id: extract
+    name: Extract label
+    prompt: classify this ticket
+    assertions:
+      - type: json_schema
+        schema:
+          type: object
+          properties:
+            label:
+              type: string
+              enum: [billing, support]
+            urgent:
+              type: boolean
+          required: [label, urgent]
+          additionalProperties: false
+`, server.URL))
+
+	run(t, dir, 0, "validate", "suite.yaml")
+	run(t, dir, 0, "run", "suite.yaml", "--output", "run.json")
+
+	var artifact map[string]any
+	if err := json.Unmarshal(read(t, dir, "run.json"), &artifact); err != nil {
+		t.Fatalf("parse artifact: %v", err)
+	}
+	if artifact["verdict"].(map[string]any)["passed"] != true {
+		t.Fatalf("expected a passing verdict, got %v", artifact["verdict"])
+	}
+}
+
+func TestObjectResponseFailingSchemaBlocksTheGate(t *testing.T) {
+	dir := t.TempDir()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The endpoint returns an object missing the required field.
+		fmt.Fprint(w, `{"label":"billing"}`)
+	}))
+	defer server.Close()
+
+	put(t, dir, "suite.yaml", fmt.Sprintf(`version: 1
+suite_id: object-response-fail
+provider: http
+timeout: 2s
+concurrency: 1
+repeat: 1
+max_requests: 10
+retry: {max_retries: 0}
+http:
+  url: %q
+  body: {prompt: "{{.Prompt}}"}
+tests:
+  - id: extract
+    name: Extract label
+    prompt: classify this ticket
+    assertions:
+      - type: json_schema
+        schema:
+          type: object
+          properties:
+            label:
+              type: string
+            urgent:
+              type: boolean
+          required: [label, urgent]
+`, server.URL))
+
+	run(t, dir, 0, "validate", "suite.yaml")
+	run(t, dir, 1, "run", "suite.yaml", "--output", "run.json")
+}
