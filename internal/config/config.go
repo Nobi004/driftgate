@@ -50,25 +50,25 @@ func IsValidationError(err error) bool {
 
 // Suite represents a test suite configuration.
 type Suite struct {
-	Version     int          `yaml:"version"`
-	SuiteID     string       `yaml:"suite_id"`
-	Provider    string       `yaml:"provider"`
-	Model       string       `yaml:"model"`
-	BaseURL     string       `yaml:"base_url"`
-	Timeout     string       `yaml:"timeout"`
-	Concurrency int          `yaml:"concurrency"`
-	Repeat      int          `yaml:"repeat"`
-	MaxRequests int          `yaml:"max_requests"`
-	Retry       RetryConfig  `yaml:"retry"`
-	Policy      PolicyConfig `yaml:"policy"`
-	APIKey      string       `yaml:"api_key"`
-	APIKeyEnv   string       `yaml:"api_key_env"`
-	HTTP        HTTPConfig   `yaml:"http"`
+	Version     int           `yaml:"version"`
+	SuiteID     string        `yaml:"suite_id"`
+	Provider    string        `yaml:"provider"`
+	Model       string        `yaml:"model"`
+	BaseURL     string        `yaml:"base_url"`
+	Timeout     string        `yaml:"timeout"`
+	Concurrency int           `yaml:"concurrency"`
+	Repeat      int           `yaml:"repeat"`
+	MaxRequests int           `yaml:"max_requests"`
+	Retry       RetryConfig   `yaml:"retry"`
+	Policy      PolicyConfig  `yaml:"policy"`
+	APIKey      string        `yaml:"api_key"`
+	APIKeyEnv   string        `yaml:"api_key_env"`
+	HTTP        HTTPConfig    `yaml:"http"`
 	Request     RequestConfig `yaml:"request"`
-	Tests       []TestCase   `yaml:"tests"`
-	sourcePath  string       `yaml:"-"`
-	warnings    []string     `yaml:"-"`
-	legacy      bool         `yaml:"-"`
+	Tests       []TestCase    `yaml:"tests"`
+	sourcePath  string        `yaml:"-"`
+	warnings    []string      `yaml:"-"`
+	legacy      bool          `yaml:"-"`
 }
 
 type TestCase struct {
@@ -163,13 +163,13 @@ type ResolvedSuite struct {
 	// read from. It is recorded so a provider failure can point at the right
 	// variable. The credential value itself is never exposed.
 	APIKeySource string
-	HTTP              HTTPConfig
-	Request           RequestConfig
-	Tests             []ResolvedTest
-	Skipped           []ResolvedTest
-	Filtered          int
-	Warnings          []string
-	SourcePath        string
+	HTTP         HTTPConfig
+	Request      RequestConfig
+	Tests        []ResolvedTest
+	Skipped      []ResolvedTest
+	Filtered     int
+	Warnings     []string
+	SourcePath   string
 }
 
 // RequestConfigured reports whether the suite overrides the provider's request
@@ -794,7 +794,7 @@ func validateKnownFields(node *yaml.Node) error {
 		"version": true, "suite_id": true, "provider": true, "model": true, "base_url": true,
 		"timeout": true, "concurrency": true, "repeat": true, "max_requests": true, "retry": true,
 		"request": true,
-		"policy": true, "api_key": true, "api_key_env": true, "http": true, "tests": true,
+		"policy":  true, "api_key": true, "api_key_env": true, "http": true, "tests": true,
 	}
 	testFields := map[string]bool{
 		"id": true, "name": true, "tags": true, "prompt": true, "prompt_file": true, "variables": true,
