@@ -79,7 +79,10 @@ var runCmd = &cobra.Command{
 				return RuntimeError{Code: 2, Err: loadErr}
 			}
 			preview := result.NewRunArtifact(resolved, version)
-			comparison, checkErr := baselinepkg.Compare(base, preview, baselinepkg.CompareOptions{AllowTargetChange: allowTargetChange, AllowCaseChanges: allowCaseChanges})
+			// The preview has not executed any case, so only contract-level
+			// differences are meaningful here. Comparing it through the full
+			// comparison would report every case as an execution error.
+			comparison, checkErr := baselinepkg.CompareContract(base, preview, baselinepkg.CompareOptions{AllowTargetChange: allowTargetChange, AllowCaseChanges: allowCaseChanges})
 			if checkErr != nil {
 				return RuntimeError{Code: 2, Err: checkErr}
 			}

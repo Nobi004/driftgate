@@ -60,13 +60,26 @@
       "required": ["provider", "requested_model", "target_hash"],
       "properties": {
         "provider": { "type": "string", "minLength": 1 },
-        "requested_model": { "type": "string", "minLength": 1 },
+        "requested_model": {
+          "type": "string",
+          "description": "The requested model name. Empty for the http provider, which calls an application endpoint rather than a model API."
+        },
         "actual_models": {
           "type": "array",
           "items": { "type": "string" }
         },
         "endpoint_hash": { "type": "string" },
         "target_hash": { "type": "string", "minLength": 1 }
+      },
+      "if": {
+        "properties": { "provider": { "const": "http" } },
+        "required": ["provider"]
+      },
+      "then": {
+        "properties": { "requested_model": { "maxLength": 0 } }
+      },
+      "else": {
+        "properties": { "requested_model": { "minLength": 1 } }
       }
     },
     "selection": {

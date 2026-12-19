@@ -24,6 +24,12 @@ var initCmd = &cobra.Command{
 		if providerName != "http" && model == "" {
 			return fmt.Errorf("--model is required for a new suite")
 		}
+		if providerName == "http" && model != "" {
+			// The http provider calls an application endpoint rather than a
+			// model API, so a model is never valid for it. Reject the flag
+			// instead of silently discarding it.
+			return fmt.Errorf("--model is invalid for the http provider")
+		}
 		if err := os.MkdirAll(".driftgate", 0755); err != nil {
 			return fmt.Errorf("create .driftgate directory: %w", err)
 		}

@@ -29,6 +29,79 @@ type CompareOptions struct {
 	allowRecordedDemo bool
 }
 
+// CompareContract checks whether a candidate suite is still compatible with an
+// accepted baseline, ignoring execution outcomes.
+//
+// This is used for the pre-flight check in `driftgate run --compare`, where
+// the candidate has not been executed yet. Comparing a not-yet-executed
+// candidate through Compare would report every case as an execution error,
+// because a planned case has no samples and therefore no observed outcome.
+// Those codes describe execution results, so they are excluded here.
+func CompareContract(base, candidate *result.RunArtifact, opts CompareOptions) (*ComparisonArtifact, error) {
+	if base != nil && base.ExecutionMode == result.ExecutionModeRecordedDemo || candidate != nil && candidate.ExecutionMode == result.ExecutionModeRecordedDemo {
+		return nil, fmt.Errorf("recorded demo artifacts cannot be used for production baseline comparison")
+	}
+	if err := validateRunLike(base, result.KindBaseline); err != nil {
+		return nil, fmt.Errorf("invalid baseline: %w", err)
+	}
+	if err := result.ValidateRunArtifact(candidate); err != nil {
+		return nil, fmt.Errorf("invalid candidate: %w", err)
+	}
+
+	comparison := &ComparisonArtifact{
+		SchemaVersion:  result.SchemaVersion,
+		Kind:           result.KindComparison,
+		ComparisonID:   newID(),
+		CreatedAt:      time.Now().UTC(),
+		SuiteID:        candidate.SuiteID,
+		BaselineRunID:  base.RunID,
+		CandidateRunID: candidate.RunID,
+		Status:         StatusPass,
+	}
+
+	if base.SuiteID != candidate.SuiteID {
+		comparison.add("suite_changed", "suite_id differs between baseline and candidate", nil)
+	}
+	if base.Config.Repeat != candidate.Config.Repeat {
+		comparison.add("repeat_changed", "repeat differs between baseline and candidate", nil)
+	}
+	if base.Config.Policy != candidate.Config.Policy {
+		comparison.add("policy_changed", "policy differs from accepted baseline", nil)
+	}
+	if base.Target.TargetHash != candidate.Target.TargetHash && !opts.AllowTargetChange {
+		comparison.add("target_changed", "target hash differs between baseline and candidate", nil)
+	}
+
+	baseCases := casesByID(base.Cases)
+	candidateCases := casesByID(candidate.Cases)
+	for _, id := range sortedCaseIDs(baseCases) {
+		baseCase := baseCases[id]
+		candidateCase, ok := candidateCases[id]
+		if !ok {
+			if !opts.AllowCaseChanges {
+				comparison.add("case_removed", "baseline case is missing in candidate", &id)
+			}
+			continue
+		}
+		if baseCase.PromptHash != candidateCase.PromptHash {
+			comparison.add("prompt_changed", "case prompt hash changed", &id)
+		}
+		if baseCase.AssertionHash != candidateCase.AssertionHash {
+			comparison.add("assertions_changed", "case assertion hash changed", &id)
+		}
+	}
+	if !opts.AllowCaseChanges {
+		for _, id := range sortedCaseIDs(candidateCases) {
+			if _, ok := baseCases[id]; !ok {
+				comparison.add("case_added", "candidate contains a case absent from baseline", &id)
+			}
+		}
+	}
+
+	comparison.recalculateStatus(base.Config.Policy.MaxRegressedCases)
+	return comparison, nil
+}
+
 type ComparisonArtifact struct {
 	SchemaVersion  int          `json:"schema_version"`
 	Kind           string       `json:"kind"`

@@ -70,6 +70,30 @@ func initTestCommand(providerName, model string) *cobra.Command {
 	return child
 }
 
+// TestInitRejectsModelForHTTPProvider ensures `init --provider http --model X`
+// fails instead of silently discarding the model.
+//
+// The http provider calls an application endpoint rather than a model API, so
+// a model is never valid for it. The run and validate paths already reject a
+// model for this provider; init must agree rather than write a suite that
+// differs from what the caller asked for.
+func TestInitRejectsModelForHTTPProvider(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	initForce = false
+	err := initCmd.RunE(initTestCommand("http", "openai/gpt-oss-20b"), nil)
+	if err == nil {
+		t.Fatal("expected init to reject --model for the http provider")
+	}
+	if !strings.Contains(err.Error(), "model") {
+		t.Fatalf("error should mention the model flag, got %q", err.Error())
+	}
+
+	if _, statErr := os.Stat(filepath.Join(".driftgate", "suite.yaml")); statErr == nil {
+		t.Fatal("init wrote a suite despite rejecting the model flag")
+	}
+}
+
 func containsAll(value string, needles []string) bool {
 	for _, needle := range needles {
 		if !strings.Contains(value, needle) {
