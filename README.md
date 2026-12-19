@@ -286,6 +286,9 @@ Examples:
 - [http-application-suite.yaml](docs/examples/http-application-suite.yaml)
 - [Migration guide](docs/MIGRATION_V0.2.md)
 - [Release checklist](docs/RELEASE_CHECKLIST.md)
+- [v0.3.0 release evidence](docs/releases/v0.3-evidence.md)
+- [v0.3.0 release notes](docs/releases/v0.3-release-notes.md)
+- [v0.2.0 release evidence](docs/releases/v0.2-evidence.md)
 
 ## Suite Configuration
 
@@ -660,14 +663,28 @@ driftgate/
 │   ├── DG03_DG07_IMPLEMENTATION_PLAN.md
 │   ├── DG08_DG11_COMPLETION_PLAN.md
 │   ├── MIGRATION_V0.2.md
+│   ├── RELEASE_CHECKLIST.md
+│   ├── RELEASE_READINESS_V0.3.md
 │   ├── examples/
+│   ├── releases/
+│   │   ├── v0.2-evidence.md
+│   │   ├── v0.2-release-notes.md
+│   │   ├── v0.3-evidence.md
+│   │   └── v0.3-release-notes.md
+│   ├── schemas/
 │   └── V0.2_IMPLEMENTATION_PLAN.md
 ├── demo/
 │   └── suite.yaml
 ├── action.yml
 ├── action/
 │   ├── install.sh
-│   └── run.sh
+│   ├── run.sh
+│   └── test/
+│       ├── install_test.sh
+│       └── run_test.sh
+├── scripts/
+│   ├── package-release.ps1
+│   └── release-check.ps1
 ├── go.mod
 ├── go.sum
 ├── LICENSE
