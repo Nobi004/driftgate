@@ -56,7 +56,8 @@ try {
   [ordered]@{
     version=$Version; commit=$Commit; date=$date; os=$targetOS; arch=$targetArch
     archive=(Split-Path -Leaf $archive); sha256=$hash; native_e2e='passed'
-    provider_verification='fixtures only'; metadata=($metadata -join ' '); source_manifest_sha256=$sourceDigest
+    provider_verification='see docs/releases/v0.3-evidence.md for the live provider matrix'
+    metadata=($metadata -join ' '); source_manifest_sha256=$sourceDigest
   } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dir "evidence-$targetOS-$targetArch.json") -Encoding ascii
   Write-Host "Verified native package: $archive"
 } finally {

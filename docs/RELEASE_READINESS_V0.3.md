@@ -4,6 +4,13 @@ Prepared after the senior QA review of v0.2.0. This plan takes the repository fr
 "green test suite, three unverified gaps" to "release ready", with every claim tied to
 recorded evidence.
 
+## Status: implemented — candidate ready
+
+All five gaps (RR-A through RR-E) are closed on branch `release/v0.3.0`. The recorded
+evidence is in [v0.3 evidence](releases/v0.3-evidence.md). The local gates pass; the
+native-target matrix, the Linux race job, and the action shell-script harness are
+pending CI and are recorded as such rather than as passed.
+
 ## Starting state
 
 A QA pass on commit `5500ad2` found and fixed three defects:
@@ -91,6 +98,13 @@ nothing that was not actually executed.
 **Acceptance:** the evidence file lists only provider/model combinations actually
 tested, each with date, command, and result. Where a provider could not be verified,
 it is stated as unverified rather than assumed.
+
+**Outcome.** The matrix was executed on 2026-12-20. Groq passed against a live hosted
+call (2/2 cases, exit 0). The `http` provider passed a real HTTP round trip against a
+local application (2/2 cases, exit 0). Anthropic was attempted live and rejected with
+HTTP 401 by the configured credential, so it is recorded as a negative result, not a
+pass. Ollama and OpenAI-compatible had no reachable server and are recorded as
+unverified. No combination was recorded that was not executed.
 
 ## Explicitly out of scope
 

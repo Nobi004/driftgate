@@ -1,21 +1,25 @@
-# Driftgate v0.2 Release Checklist
+# Driftgate Release Checklist
 
 Use this checklist before publishing a public release.
 
 Follow the [release-ready improvement plan](RELEASE_READY_IMPROVEMENT_PLAN.md) for work order, owners, acceptance criteria, and candidate versus stable-launch gates. Record evidence against the exact candidate commit and distributed binaries; do not check items based only on a plan or a prior development run.
 
+The current candidate is **v0.3.0**. Its recorded evidence is in
+[v0.3 evidence](releases/v0.3-evidence.md); the published **v0.2.0** record is in
+[v0.2 evidence](releases/v0.2-evidence.md).
+
 ## Local Engineering Gate
 
-Current local results are in [v0.2 evidence](releases/v0.2-evidence.md). Checkboxes below deliberately remain final-publication gates: the verified Windows development archive comes from an uncommitted worktree, not yet a frozen public release commit.
+Current local results are in [v0.3 evidence](releases/v0.3-evidence.md). Checkboxes below deliberately remain final-publication gates: a verified archive must come from a frozen, reviewed release commit, and the Linux CI and native-target rows can only be closed by a hosted runner.
 
-- [ ] `go test ./...` passes.
-- [ ] `go vet ./...` passes.
+- [x] `go test ./...` passes. *(v0.3 candidate: all 11 packages ok)*
+- [x] `go vet ./...` passes. *(v0.3 candidate: no diagnostics)*
 - [ ] Linux CI `go test -race ./...` passes.
-- [ ] `driftgate demo` exits 0 with no API keys and no default file writes.
-- [ ] `driftgate demo --output-dir PATH` exports exactly three files and refuses overwrite.
+- [x] `driftgate demo` exits 0 with no API keys and no default file writes. *(v0.3 candidate)*
+- [x] `driftgate demo --output-dir PATH` exports exactly three files and refuses overwrite. *(v0.3 candidate)*
 - [ ] Public `baseline accept` rejects recorded-demo artifacts.
 - [ ] Public `compare` rejects recorded-demo artifacts.
-- [ ] HTTP demo suite validates locally.
+- [x] HTTP demo suite validates locally. *(v0.3 candidate: `OK: 2 selected test(s), 0 skipped`)*
 - [ ] Known-good HTTP fixture run can be accepted as a baseline.
 - [ ] Known-bad HTTP fixture candidate exits 1 through comparison.
 - [ ] Provider/runtime fixture errors exit 3.
@@ -38,10 +42,15 @@ Record only provider/model combinations that were actually tested.
 
 | Provider | Model | Date | Command | Result | Notes |
 | --- | --- | --- | --- | --- | --- |
-| groq |  |  |  |  |  |
-| anthropic |  |  |  |  |  |
-| ollama |  |  |  |  |  |
-| openai-compatible |  |  |  |  |  |
+| groq | `openai/gpt-oss-20b` | 2026-12-20 | `go run . run groq-suite.yaml --output groq-run.json` | Pass — 2/2, exit 0 | Live hosted API call; artifact records `execution_mode: live` |
+| http | local fixture application | 2026-12-20 | `go run . run http-suite.yaml --output http-run.json` | Pass — 2/2, exit 0 | Real HTTP round trip against a local app; not a hosted model |
+| anthropic | `claude-sonnet-4-5` | 2026-12-20 | `go run . run anthropic-suite.yaml --output anthropic-run.json` | Fail — 0/1, exit 3 | Live call attempted, API returned HTTP 401; credential is not a working Anthropic key |
+| ollama | — | — | — | Unverified | No server on `127.0.0.1:11434`; `ollama` binary not installed |
+| openai-compatible | — | — | — | Unverified | No local server on ports 8000/1234/8080 |
+
+Fixture-based Go tests do not count as live verification. The `anthropic` row is a
+negative result: it proves the request path and the credential diagnostic work, not
+that the provider succeeds with a valid key.
 
 ## Pilot Feedback Gate
 
@@ -55,3 +64,8 @@ Record only provider/model combinations that were actually tested.
 ## Launch Decision
 
 Launch only when the engineering and packaging gates pass, and live/pilot evidence supports the claims made in README and release notes.
+
+For the current candidate the launch decision is **candidate-ready, not ready**: the
+local gates and the Windows native archive pass, while the native-target matrix, the
+Linux race job, and the action shell-script harness are pending CI. Tag `v0.3.0-rc.1`
+and wait for those to be observed green before publishing `v0.3.0`.

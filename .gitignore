@@ -7,5 +7,8 @@ VIDEO_SCRIPT.md
 .release-check/
 dist/
 
+# Local QA scratch: manual suites, provider matrices, and run artifacts
+.qa/
+
 # Personal, unrelated to the project source
 MD_*.docx

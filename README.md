@@ -9,7 +9,7 @@ It reads YAML suites, sends prompts to a supported model provider, runs assertio
 
 ## Current Status
 
-This repository has published **v0.2.0**. Core DG-01 through DG-09 and DG-11 features are implemented, and native execution is verified on all five release targets. Live-provider checks and external pilots still need recorded sign-off. See the [release evidence](docs/releases/v0.2-evidence.md) and [release plan](docs/RELEASE_READY_IMPROVEMENT_PLAN.md).
+This repository has published **v0.2.0** and has a verified **v0.3.0 release candidate**. Core DG-01 through DG-09 and DG-11 features are implemented, and native execution is verified on all five release targets. The v0.3.0 candidate adds CI coverage for the release action's shell scripts, validates generated artifacts against the published schemas, and records a live provider verification matrix. Live-provider checks and external pilots still need recorded sign-off. See the [v0.3.0 evidence](docs/releases/v0.3-evidence.md), the [v0.2.0 evidence](docs/releases/v0.2-evidence.md), and the [release plan](docs/RELEASE_READY_IMPROVEMENT_PLAN.md).
 
 Implemented now:
 
@@ -41,7 +41,7 @@ Known limitations of the current build:
 
 Not shipped yet:
 
-- Live hosted-provider verification. The release is verified against local HTTP fixtures, not live Anthropic, Groq, or Ollama calls.
+- Live hosted-provider verification beyond Groq. The v0.3.0 candidate was verified against a live Groq call and a live HTTP round trip against a local application. Anthropic was attempted and rejected with HTTP 401 by the configured credential, so it stays unverified. Ollama and OpenAI-compatible had no reachable server. See the [provider matrix](docs/releases/v0.3-evidence.md#live-provider-verification).
 - External pilot evidence. No third-party repository has yet run a sustained release gate.
 
 See [v0.2 implementation plan](docs/V0.2_IMPLEMENTATION_PLAN.md) and [free launch plan](docs/FREE_LAUNCH_PLAN.md) for the full roadmap.
