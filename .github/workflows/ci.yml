@@ -42,3 +42,14 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test -race -timeout 180s ./...
+
+  action:
+    timeout-minutes: 10
+    name: Action scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the release action shell scripts
+        run: |
+          bash action/test/run_test.sh
+          bash action/test/install_test.sh
