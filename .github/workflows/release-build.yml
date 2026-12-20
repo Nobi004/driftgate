@@ -22,8 +22,8 @@ jobs:
           - {runner: macos-15, os: darwin, arch: arm64}
           - {runner: windows-2022, os: windows, arch: amd64}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - uses: actions/setup-go@0c52d547c9bc32b1aa3301fd7a9cb496313a4491 # v5.0.0
         with:
           go-version-file: go.mod
       - name: Unit, integration, process tests, and vet
@@ -43,7 +43,7 @@ jobs:
           if ((go env GOHOSTOS) -ne $env:EXPECTED_OS -or (go env GOHOSTARCH) -ne $env:EXPECTED_ARCH) { throw 'Runner target mismatch' }
           $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:RELEASE_REF } else { 'v0.2.0-preview' }
           ./scripts/package-release.ps1 -Version $version -Commit $env:RELEASE_SHA -OutputDir dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: package-${{ matrix.os }}-${{ matrix.arch }}
           if-no-files-found: error
@@ -53,7 +53,7 @@ jobs:
             dist/**/checksums-*.txt
             dist/**/evidence-*.json
             dist/**/source-manifest.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: failure-${{ matrix.os }}-${{ matrix.arch }}
@@ -68,8 +68,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: package-*
           path: packages

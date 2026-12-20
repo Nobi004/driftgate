@@ -10,5 +10,5 @@ dist/
 # Local QA scratch: manual suites, provider matrices, and run artifacts
 .qa/
 
-# Personal, unrelated to the project source
+# Personal files kept out of the repository
 MD_*.docx

@@ -200,8 +200,67 @@ test_extra_args_are_passed() {
   pass "$name"
 }
 
+test_extra_args_do_not_expand_globs() {
+  local name="extra arguments keep a glob character literal"
+  local case_dir="$work_dir/glob-case"
+  mkdir -p "$case_dir/bin" "$case_dir/out"
+
+  cat > "$case_dir/bin/driftgate" <<'STUB'
+#!/usr/bin/env bash
+echo "driftgate invoked: $*"
+exit 0
+STUB
+  chmod +x "$case_dir/bin/driftgate"
+
+  # A file that a glob would match. An unquoted expansion would replace the
+  # argument with the matching file names.
+  echo "expansion" > "$case_dir/secret.txt"
+
+  ( cd "$case_dir" \
+    && PATH="$case_dir/bin:$PATH" \
+       GITHUB_OUTPUT="$case_dir/out/github_output" \
+       DRIFTGATE_SUITE="suite.yaml" \
+       DRIFTGATE_ARTIFACT_DIR="artifacts" \
+       DRIFTGATE_EXTRA_ARGS="--allow-header-env *.txt" \
+       bash "$run_script" > "$case_dir/stdout" 2>&1 )
+
+  local invoked; invoked="$(grep '^driftgate invoked:' "$case_dir/stdout")"
+  if [[ "$invoked" != *"--allow-header-env *.txt"* ]]; then
+    fail "$name (the glob was expanded: $invoked)"; return
+  fi
+  pass "$name"
+}
+
+test_base_url_is_passed_to_the_cli() {
+  local name="the base url reaches the CLI"
+  local dir; dir="$(run_with_stub 0 DRIFTGATE_BASE_URL="https://gateway.internal.example.com")"
+  local invoked; invoked="$(grep '^driftgate invoked:' "$dir/stdout")"
+
+  if [[ "$invoked" != *"--base-url https://gateway.internal.example.com"* ]]; then
+    fail "$name (got: $invoked)"; return
+  fi
+  pass "$name"
+}
+
+test_allowed_header_envs_are_passed_to_the_cli() {
+  local name="the allowed header variables reach the CLI"
+  local dir; dir="$(run_with_stub 0 DRIFTGATE_ALLOWED_HEADER_ENVS="APP_TOKEN OTHER_TOKEN")"
+  local invoked; invoked="$(grep '^driftgate invoked:' "$dir/stdout")"
+
+  if [[ "$invoked" != *"--allow-header-env APP_TOKEN"* ]]; then
+    fail "$name (missing APP_TOKEN: $invoked)"; return
+  fi
+  if [[ "$invoked" != *"--allow-header-env OTHER_TOKEN"* ]]; then
+    fail "$name (missing OTHER_TOKEN: $invoked)"; return
+  fi
+  pass "$name"
+}
+
 # --------------------------------------------------------------- secrets
 
+test_extra_args_do_not_expand_globs
+test_base_url_is_passed_to_the_cli
+test_allowed_header_envs_are_passed_to_the_cli
 test_missing_provider_key_env_is_refused() {
   local name="a named but unset provider key variable is refused"
   local dir; dir="$(run_with_stub 0 DRIFTGATE_PROVIDER_KEY_ENV="QA_ABSENT_KEY")"
@@ -302,6 +361,9 @@ test_missing_baseline_is_refused
 test_suite_and_artifact_flags_are_passed
 test_tag_is_passed
 test_extra_args_are_passed
+test_extra_args_do_not_expand_globs
+test_base_url_is_passed_to_the_cli
+test_allowed_header_envs_are_passed_to_the_cli
 test_missing_provider_key_env_is_refused
 test_provider_key_env_is_exported
 test_api_key_input_is_exported_to_default_variable

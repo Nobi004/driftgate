@@ -13,6 +13,8 @@ tag="${DRIFTGATE_TAG:-}"
 extra_args="${DRIFTGATE_EXTRA_ARGS:-}"
 api_key="${DRIFTGATE_API_KEY:-}"
 provider_key_env="${DRIFTGATE_PROVIDER_KEY_ENV:-}"
+base_url="${DRIFTGATE_BASE_URL:-}"
+allowed_header_envs="${DRIFTGATE_ALLOWED_HEADER_ENVS:-}"
 
 mkdir -p "$artifact_dir"
 
@@ -37,10 +39,25 @@ if [[ -n "$tag" ]]; then
   args+=(--tag "$tag")
 fi
 
+if [[ -n "$base_url" ]]; then
+  # The endpoint comes from the workflow, not from the suite file, so it is a
+  # trusted source and may name a custom host.
+  args+=(--base-url "$base_url")
+fi
+
+if [[ -n "$allowed_header_envs" ]]; then
+  read -r -a allowed_header_list <<< "$allowed_header_envs"
+  for header_env in "${allowed_header_list[@]}"; do
+    args+=(--allow-header-env "$header_env")
+  done
+fi
+
 if [[ -n "$extra_args" ]]; then
   # Word splitting is intended: extra args is a list of CLI arguments.
-  # shellcheck disable=SC2206
-  args+=($extra_args)
+  # read -ra keeps every element literal, so a glob character in the value
+  # does not expand against the working directory.
+  read -r -a extra_arg_list <<< "$extra_args"
+  args+=("${extra_arg_list[@]}")
 fi
 
 # Export the provider key only when the caller named an environment variable
