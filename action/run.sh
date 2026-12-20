@@ -70,7 +70,9 @@ if [[ -n "$provider_key_env" ]]; then
     echo "verdict=error" >> "${GITHUB_OUTPUT:-/dev/null}"
     exit 2
   fi
-  export "$provider_key_env"
+  # The name is dynamic, so the ${var?} form tells shellcheck the value is
+  # present and the export is intentional.
+  export "${provider_key_env?}"
 fi
 if [[ -n "$api_key" ]]; then
   export "${provider_key_env:-DRIFTGATE_API_KEY}"="$api_key"
@@ -91,11 +93,13 @@ case "$code" in
   *) verdict="error" ;;
 esac
 
-echo "verdict=${verdict}" >> "${GITHUB_OUTPUT:-/dev/null}"
-echo "exit-code=${code}" >> "${GITHUB_OUTPUT:-/dev/null}"
-echo "run-artifact=${artifact_dir}/run.json" >> "${GITHUB_OUTPUT:-/dev/null}"
-if [[ -n "$baseline" ]]; then
-  echo "comparison-artifact=${artifact_dir}/comparison.json" >> "${GITHUB_OUTPUT:-/dev/null}"
-fi
+{
+  echo "verdict=${verdict}"
+  echo "exit-code=${code}"
+  echo "run-artifact=${artifact_dir}/run.json"
+  if [[ -n "$baseline" ]]; then
+    echo "comparison-artifact=${artifact_dir}/comparison.json"
+  fi
+} >> "${GITHUB_OUTPUT:-/dev/null}"
 
 exit "$code"
