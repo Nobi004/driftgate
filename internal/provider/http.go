@@ -63,6 +63,9 @@ func (p *httpProvider) Generate(ctx context.Context, req Request) (Response, err
 		if strings.EqualFold(name, "Host") || strings.EqualFold(name, "Content-Length") {
 			return Response{}, fmt.Errorf("http header %q is not allowed", name)
 		}
+		if err := validateHeaderEnv(name, header.Env, p.cfg.AllowedHeaderEnvs); err != nil {
+			return Response{}, err
+		}
 		value := os.Getenv(header.Env)
 		if value == "" {
 			return Response{}, fmt.Errorf("environment variable %s not set for http header %s", header.Env, name)
@@ -72,7 +75,7 @@ func (p *httpProvider) Generate(ctx context.Context, req Request) (Response, err
 
 	resp, err := p.client.Do(httpReq)
 	if err != nil {
-		return Response{}, fmt.Errorf("http request failed: %w", err)
+		return Response{}, newNetworkError("http", err)
 	}
 	defer resp.Body.Close()
 	respBody, err := readLimited(resp.Body)
@@ -80,7 +83,7 @@ func (p *httpProvider) Generate(ctx context.Context, req Request) (Response, err
 		return Response{}, err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return Response{}, fmt.Errorf("http endpoint error %d: %s", resp.StatusCode, safeBody(respBody))
+		return Response{}, newProviderError(resp.StatusCode, "http", safeBody(respBody))
 	}
 	var decoded any
 	if err := jsonutil.Validate(respBody); err != nil {
@@ -129,10 +132,6 @@ func canonicalJSON(value any) (string, error) {
 		return "", fmt.Errorf("encode selected response value: %w", err)
 	}
 	return string(encoded), nil
-}
-
-func (p *httpProvider) Health(ctx context.Context) error {
-	return nil
 }
 
 func newHTTPClient(timeout time.Duration) *http.Client {

@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/nobi004/driftgate/internal/assertion"
+	"github.com/nobi004/driftgate/internal/endpoint"
+	"github.com/nobi004/driftgate/internal/safefile"
 	"gopkg.in/yaml.v3"
 )
 
@@ -61,7 +63,6 @@ type Suite struct {
 	MaxRequests int           `yaml:"max_requests"`
 	Retry       RetryConfig   `yaml:"retry"`
 	Policy      PolicyConfig  `yaml:"policy"`
-	APIKey      string        `yaml:"api_key"`
 	APIKeyEnv   string        `yaml:"api_key_env"`
 	HTTP        HTTPConfig    `yaml:"http"`
 	Request     RequestConfig `yaml:"request"`
@@ -83,9 +84,11 @@ type TestCase struct {
 }
 
 type AssertionConfig struct {
-	Type          string   `yaml:"type"`
-	Value         string   `yaml:"value,omitempty"`
-	CaseSensitive bool     `yaml:"case_sensitive,omitempty"`
+	Type  string `yaml:"type"`
+	Value string `yaml:"value,omitempty"`
+	// CaseSensitive is a pointer so that an unset field can be told apart
+	// from an explicit false. The assertion default is case sensitive.
+	CaseSensitive *bool    `yaml:"case_sensitive,omitempty"`
 	Negate        bool     `yaml:"negate,omitempty"`
 	Schema        any      `yaml:"schema,omitempty"`
 	Max           int      `yaml:"max,omitempty"`
@@ -133,6 +136,7 @@ type ResolveOptions struct {
 	ModelSet            bool
 	BaseURL             string
 	BaseURLSet          bool
+	BaseURLTrusted      bool
 	Timeout             string
 	TimeoutSet          bool
 	Concurrency         int
@@ -143,6 +147,9 @@ type ResolveOptions struct {
 	MaxRequestsSet      bool
 	RequireCredentials  bool
 	AllowEmptySelection bool
+	// AllowedHeaderEnvs names the environment variables a suite may read into
+	// an outbound request header.
+	AllowedHeaderEnvs []string
 }
 
 type ResolvedSuite struct {
@@ -159,6 +166,13 @@ type ResolvedSuite struct {
 	MinCasePassRate   float64
 	MaxRegressedCases int
 	APIKey            string
+	// BaseURLTrusted reports whether the base URL came from a trusted source:
+	// a command line flag or an action input. A base URL that came from the
+	// suite file, from a .env file or from an environment variable is not
+	// trusted, because all three can be written by whoever opens a pull
+	// request. Only a trusted base URL may point a provider credential at a
+	// host other than the provider's official one.
+	BaseURLTrusted bool
 	// APIKeySource names the environment variable the provider credential was
 	// read from. It is recorded so a provider failure can point at the right
 	// variable. The credential value itself is never exposed.
@@ -309,13 +323,10 @@ func validateSuite(suite *Suite, opts ResolveOptions) (*ResolvedSuite, error) {
 	if !idPattern.MatchString(suite.SuiteID) {
 		return nil, fmt.Errorf("suite_id must be 1-100 ASCII letters, digits, '.', '_' or '-'")
 	}
-	if suite.APIKey != "" && !suite.legacy {
-		return nil, fmt.Errorf("api_key is not allowed in version 1 suites; use api_key_env or the provider environment variable")
-	}
 
 	providerName, providerExplicit := resolveString("PROVIDER", suite.Provider, opts.Provider, opts.ProviderSet)
 	model, modelExplicit := resolveString("MODEL", suite.Model, opts.Model, opts.ModelSet)
-	baseURL, baseURLExplicit := resolveString("BASE_URL", suite.BaseURL, opts.BaseURL, opts.BaseURLSet)
+	baseURL, baseURLExplicit, baseURLTrusted := resolveTrustedString("BASE_URL", suite.BaseURL, opts.BaseURL, opts.BaseURLSet)
 	timeoutText, _ := resolveString("TIMEOUT", suite.Timeout, opts.Timeout, opts.TimeoutSet)
 	concurrency := resolveInt("CONCURRENCY", suite.Concurrency, opts.Concurrency, opts.ConcurrencySet, DefaultConcurrency)
 	repeat := resolveInt("REPEAT", suite.Repeat, opts.Repeat, opts.RepeatSet, DefaultRepeat)
@@ -356,7 +367,7 @@ func validateSuite(suite *Suite, opts ResolveOptions) (*ResolvedSuite, error) {
 		if baseURLExplicit {
 			return nil, fmt.Errorf("--base-url is invalid for http provider; use http.url")
 		}
-		if err := validateHTTPConfig(suite.HTTP); err != nil {
+		if err := validateHTTPConfig(suite.HTTP, opts.AllowedHeaderEnvs); err != nil {
 			return nil, err
 		}
 	} else if model == "" {
@@ -364,6 +375,11 @@ func validateSuite(suite *Suite, opts ResolveOptions) (*ResolvedSuite, error) {
 	}
 	if providerName == "openai-compatible" && baseURL == "" {
 		return nil, fmt.Errorf("base_url is required for openai-compatible provider")
+	}
+	if baseURL != "" {
+		if err := endpoint.ValidateProviderBaseURL(providerName, baseURL, baseURLTrusted); err != nil {
+			return nil, err
+		}
 	}
 	if err := validateRequestConfig(suite.Request); err != nil {
 		return nil, err
@@ -493,6 +509,7 @@ func validateSuite(suite *Suite, opts ResolveOptions) (*ResolvedSuite, error) {
 		MaxRetries:        maxRetries,
 		MinCasePassRate:   minCasePassRate,
 		MaxRegressedCases: maxRegressedCases,
+		BaseURLTrusted:    baseURLTrusted,
 		APIKey:            apiKey,
 		APIKeySource:      apiKeySource,
 		HTTP:              suite.HTTP,
@@ -521,6 +538,7 @@ func compileAssertions(assertions []AssertionConfig, baseDir, path string) ([]as
 			SchemaFile:    a.SchemaFile,
 			Values:        append([]string(nil), a.Values...),
 			BaseDir:       baseDir,
+			Max:           a.Max,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("%s[%d]: %w", path, i, err)
@@ -534,8 +552,7 @@ func resolvePromptText(tc TestCase, baseDir string, index int) (string, error) {
 	if strings.TrimSpace(tc.PromptFile) == "" {
 		return tc.Prompt, nil
 	}
-	path := filepath.Clean(filepath.Join(baseDir, tc.PromptFile))
-	data, err := os.ReadFile(path)
+	data, err := safefile.ReadInRoot(baseDir, tc.PromptFile)
 	if err != nil {
 		return "", fmt.Errorf("tests[%d].prompt_file: read %q: %w", index, tc.PromptFile, err)
 	}
@@ -583,6 +600,19 @@ func resolveString(name, yamlValue, flagValue string, flagSet bool) (string, boo
 	return yamlValue, false
 }
 
+// resolveTrustedString behaves like resolveString but also reports whether the
+// value came from a command line flag rather than from the suite file, an
+// environment variable or a .env file.
+func resolveTrustedString(name, yamlValue, flagValue string, flagSet bool) (string, bool, bool) {
+	if flagSet {
+		return flagValue, true, true
+	}
+	if envValue, ok := os.LookupEnv("DRIFTGATE_" + name); ok {
+		return envValue, true, false
+	}
+	return yamlValue, false, false
+}
+
 func resolveInt(name string, yamlValue, flagValue int, flagSet bool, defaultValue int) int {
 	if flagSet {
 		return flagValue
@@ -617,7 +647,7 @@ func parseDurationOrSeconds(value string, defaultValue time.Duration) (time.Dura
 func renderPrompt(prompt string, variables map[string]string) (string, error) {
 	tmpl, err := template.New("prompt").Option("missingkey=error").Parse(prompt)
 	if err != nil {
-		return "", fmt.Errorf("parse template: %w", err)
+		return "", fmt.Errorf("parse template: %w; a literal brace pair in a prompt must be doubled, and a single brace needs no escaping", err)
 	}
 	var buf bytes.Buffer
 	if err := tmpl.Execute(&buf, variables); err != nil {
@@ -635,7 +665,7 @@ func validProvider(providerName string) bool {
 	}
 }
 
-func validateHTTPConfig(cfg HTTPConfig) error {
+func validateHTTPConfig(cfg HTTPConfig, allowedHeaderEnvs []string) error {
 	if cfg.URL == "" {
 		return fmt.Errorf("http.url is required for http provider")
 	}
@@ -648,6 +678,11 @@ func validateHTTPConfig(cfg HTTPConfig) error {
 		}
 		if header.Env == "" {
 			return fmt.Errorf("http.headers.%s.env is required", name)
+		}
+		if !endpoint.IsAllowedHeaderEnv(header.Env, allowedHeaderEnvs) {
+			return fmt.Errorf(
+				"http.headers.%s.env %q is not allowed; name it with --allow-header-env or use a variable starting with DRIFTGATE_",
+				name, header.Env)
 		}
 	}
 	return nil
@@ -683,6 +718,78 @@ func validateRequestFields(node *yaml.Node, path string) error {
 	allowed := map[string]bool{
 		"system_prompt": true, "temperature": true, "max_tokens": true,
 		"seed": true, "json_mode": true, "response_schema": true,
+	}
+	for i := 0; i < len(node.Content); i += 2 {
+		key := node.Content[i]
+		if !allowed[key.Value] {
+			return fmt.Errorf("unknown field %q at %s line %d", key.Value, path, key.Line)
+		}
+	}
+	return nil
+}
+
+// validateHTTPFields rejects unknown keys inside the http block.
+//
+// The block used to be skipped by the field check, so a typo such as
+// respone_pointer was accepted and silently ignored while the whole response
+// body was compared instead of the selected value.
+func validateHTTPFields(node *yaml.Node, path string) error {
+	if node.Kind != yaml.MappingNode {
+		return nil
+	}
+	allowed := map[string]bool{
+		"url": true, "headers": true, "body": true, "response_pointer": true,
+	}
+	if err := validateAllowedKeys(node, path, allowed); err != nil {
+		return err
+	}
+	// The headers map is a mapping of header name to header definition.
+	for i := 0; i < len(node.Content); i += 2 {
+		key := node.Content[i]
+		value := node.Content[i+1]
+		if key.Value != "headers" {
+			continue
+		}
+		if value.Kind != yaml.MappingNode {
+			continue
+		}
+		headerFields := map[string]bool{"env": true, "prefix": true}
+		for j := 0; j < len(value.Content); j += 2 {
+			headerKey := value.Content[j]
+			headerValue := value.Content[j+1]
+			childPath := fmt.Sprintf("%s.headers.%s", path, headerKey.Value)
+			if err := validateAllowedKeys(headerValue, childPath, headerFields); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// validateRetryFields rejects unknown keys inside the retry block.
+func validateRetryFields(node *yaml.Node, path string) error {
+	if node.Kind != yaml.MappingNode {
+		return nil
+	}
+	allowed := map[string]bool{"max_retries": true}
+	return validateAllowedKeys(node, path, allowed)
+}
+
+// validatePolicyFields rejects unknown keys inside the policy block.
+func validatePolicyFields(node *yaml.Node, path string) error {
+	if node.Kind != yaml.MappingNode {
+		return nil
+	}
+	allowed := map[string]bool{
+		"min_case_pass_rate": true, "max_regressed_cases": true,
+	}
+	return validateAllowedKeys(node, path, allowed)
+}
+
+// validateAllowedKeys rejects any key of a mapping that is not in allowed.
+func validateAllowedKeys(node *yaml.Node, path string, allowed map[string]bool) error {
+	if node.Kind != yaml.MappingNode {
+		return nil
 	}
 	for i := 0; i < len(node.Content); i += 2 {
 		key := node.Content[i]
@@ -794,7 +901,7 @@ func validateKnownFields(node *yaml.Node) error {
 		"version": true, "suite_id": true, "provider": true, "model": true, "base_url": true,
 		"timeout": true, "concurrency": true, "repeat": true, "max_requests": true, "retry": true,
 		"request": true,
-		"policy":  true, "api_key": true, "api_key_env": true, "http": true, "tests": true,
+		"policy":  true, "api_key_env": true, "http": true, "tests": true,
 	}
 	testFields := map[string]bool{
 		"id": true, "name": true, "tags": true, "prompt": true, "prompt_file": true, "variables": true,
@@ -841,7 +948,25 @@ func validateMappingFields(node *yaml.Node, path string, rootFields, testFields,
 			}
 			continue
 		}
-		if key.Value == "variables" || key.Value == "schema" || key.Value == "http" || key.Value == "retry" || key.Value == "policy" {
+		if key.Value == "variables" || key.Value == "schema" {
+			continue
+		}
+		if key.Value == "http" {
+			if err := validateHTTPFields(value, childPath); err != nil {
+				return err
+			}
+			continue
+		}
+		if key.Value == "retry" {
+			if err := validateRetryFields(value, childPath); err != nil {
+				return err
+			}
+			continue
+		}
+		if key.Value == "policy" {
+			if err := validatePolicyFields(value, childPath); err != nil {
+				return err
+			}
 			continue
 		}
 		if key.Value == "request" {

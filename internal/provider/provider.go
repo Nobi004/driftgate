@@ -13,9 +13,6 @@ type Provider interface {
 
 	// Generate sends a request and returns the generated text.
 	Generate(ctx context.Context, req Request) (Response, error)
-
-	// Health checks if the provider is reachable and ready
-	Health(ctx context.Context) error
 }
 
 type Request struct {
@@ -29,10 +26,6 @@ type Response struct {
 	TokensOut *int
 	Latency   time.Duration
 	Model     string
-}
-
-func IntPtr(v int) *int {
-	return &v
 }
 
 // RequestShape controls the payload Driftgate sends to a provider. It exists so a
@@ -74,6 +67,17 @@ type Config struct {
 	Timeout  time.Duration
 	HTTP     HTTPConfig
 	Request  RequestShape
+
+	// AllowCustomBaseURL permits a base URL that is not the provider's
+	// official host. It is set when the base URL came from a command line
+	// flag or an action input, never when it came from a suite file, a .env
+	// file or an environment variable.
+	AllowCustomBaseURL bool
+
+	// AllowedHeaderEnvs names the environment variables a suite may read
+	// into an outbound request header. Variables in the DRIFTGATE_ namespace
+	// are always allowed.
+	AllowedHeaderEnvs []string
 }
 
 type HTTPConfig struct {
@@ -82,6 +86,10 @@ type HTTPConfig struct {
 	Body            any
 	ResponsePointer string
 	Timeout         time.Duration
+
+	// AllowedHeaderEnvs names the environment variables the suite may read
+	// into an outbound request header.
+	AllowedHeaderEnvs []string
 }
 
 type HTTPHeader struct {

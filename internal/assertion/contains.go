@@ -5,6 +5,11 @@ import (
 	"strings"
 )
 
+// ContainsAssertion checks that the output contains a value.
+//
+// CaseSensitive follows the same convention as the other assertions: true
+// means the comparison is case sensitive, and the compiler sets it to true
+// unless the suite asks otherwise.
 type ContainsAssertion struct {
 	Value         string
 	CaseSensitive bool

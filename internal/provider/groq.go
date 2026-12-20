@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 )
@@ -26,6 +25,9 @@ func NewGroq(cfg Config) (Provider, error) {
 	baseURL := cfg.BaseURL
 	if baseURL == "" {
 		baseURL = "https://api.groq.com/openai/v1"
+	}
+	if err := validateProviderBaseURL("groq", baseURL, cfg.AllowCustomBaseURL); err != nil {
+		return nil, err
 	}
 	return &groqProvider{
 		apiKey:  cfg.APIKey,
@@ -87,13 +89,16 @@ func (g *groqProvider) Generate(ctx context.Context, genReq Request) (Response, 
 
 	resp, err := g.client.Do(httpReq)
 	if err != nil {
-		return Response{}, fmt.Errorf("groq request failed: %w", err)
+		return Response{}, newNetworkError("groq", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		bodyBytes, _ := io.ReadAll(resp.Body)
-		return Response{}, fmt.Errorf("groq API error %d: %s", resp.StatusCode, string(bodyBytes))
+		bodyBytes, readErr := readLimited(resp.Body)
+		if readErr != nil {
+			return Response{}, readErr
+		}
+		return Response{}, newProviderError(resp.StatusCode, "groq", safeBody(bodyBytes))
 	}
 
 	var result struct {
@@ -103,8 +108,8 @@ func (g *groqProvider) Generate(ctx context.Context, genReq Request) (Response, 
 			} `json:"message"`
 		} `json:"choices"`
 		Usage struct {
-			PromptTokens     int `json:"prompt_tokens"`
-			CompletionTokens int `json:"completion_tokens"`
+			PromptTokens     *int `json:"prompt_tokens"`
+			CompletionTokens *int `json:"completion_tokens"`
 		} `json:"usage"`
 	}
 
@@ -118,28 +123,9 @@ func (g *groqProvider) Generate(ctx context.Context, genReq Request) (Response, 
 
 	return Response{
 		Text:      result.Choices[0].Message.Content,
-		TokensIn:  IntPtr(result.Usage.PromptTokens),
-		TokensOut: IntPtr(result.Usage.CompletionTokens),
+		TokensIn:  result.Usage.PromptTokens,
+		TokensOut: result.Usage.CompletionTokens,
 		Latency:   time.Since(start),
 		Model:     g.model,
 	}, nil
-}
-
-func (g *groqProvider) Health(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, "GET", g.baseURL+"/models", nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+g.apiKey)
-
-	resp, err := g.client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("groq health check failed: %d", resp.StatusCode)
-	}
-	return nil
 }

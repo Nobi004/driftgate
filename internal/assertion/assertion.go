@@ -4,12 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 
 	"github.com/nobi004/driftgate/internal/jsonutil"
+	"github.com/nobi004/driftgate/internal/safefile"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -27,25 +26,53 @@ type Assertion interface {
 }
 
 type Config struct {
-	Type          string
-	Value         string
-	CaseSensitive bool
+	Type  string
+	Value string
+	// CaseSensitive is a pointer so that an unset value can be told apart from
+	// an explicit false. The default is case sensitive, which is what the
+	// equals, regex and one_of assertions have always done.
+	CaseSensitive *bool
 	Negate        bool
 	Schema        any
 	SchemaFile    string
 	Values        []string
 	BaseDir       string
+	// Max caps the length of the output for the assertion types that support
+	// it. A value of zero means the cap was not set.
+	Max int
+}
+
+// supportedFields lists, per assertion type, the optional fields the type
+// understands.
+//
+// An assertion that does not understand a field must reject it. Accepting a
+// field and then ignoring it lets a suite say something it does not do, which
+// is how a gate ends up passing when the author expected it to fail.
+var supportedFields = map[string]map[string]bool{
+	"contains":    {"case_sensitive": true, "negate": true},
+	"equals":      {"case_sensitive": true, "negate": true},
+	"regex":       {"case_sensitive": true, "negate": true},
+	"one_of":      {"case_sensitive": true, "negate": true},
+	"is_json":     {"negate": true},
+	"json_schema": {"negate": true},
 }
 
 func Compile(cfg Config) (Assertion, error) {
+	if err := validateAssertionFields(cfg); err != nil {
+		return nil, err
+	}
+	caseSensitive := true
+	if cfg.CaseSensitive != nil {
+		caseSensitive = *cfg.CaseSensitive
+	}
 	switch cfg.Type {
 	case "contains":
 		if cfg.Value == "" {
 			return nil, fmt.Errorf("contains.value is required")
 		}
-		return ContainsAssertion{Value: cfg.Value, CaseSensitive: cfg.CaseSensitive, Negate: cfg.Negate}, nil
+		return ContainsAssertion{Value: cfg.Value, CaseSensitive: caseSensitive, Negate: cfg.Negate}, nil
 	case "equals":
-		return EqualsAssertion{Value: cfg.Value, Negate: cfg.Negate}, nil
+		return EqualsAssertion{Value: cfg.Value, CaseSensitive: caseSensitive, Negate: cfg.Negate}, nil
 	case "regex":
 		if cfg.Value == "" {
 			return nil, fmt.Errorf("regex.value is required")
@@ -54,9 +81,9 @@ func Compile(cfg Config) (Assertion, error) {
 		if err != nil {
 			return nil, fmt.Errorf("compile regex: %w", err)
 		}
-		return RegexAssertion{Value: cfg.Value, Pattern: compiled, Negate: cfg.Negate}, nil
+		return RegexAssertion{Value: cfg.Value, Pattern: compiled, CaseSensitive: caseSensitive, Negate: cfg.Negate}, nil
 	case "is_json":
-		return IsJSONAssertion{}, nil
+		return IsJSONAssertion{Negate: cfg.Negate}, nil
 	case "json_schema":
 		return compileJSONSchema(cfg)
 	case "one_of":
@@ -70,10 +97,38 @@ func Compile(cfg Config) (Assertion, error) {
 			}
 			seen[value] = true
 		}
-		return OneOfAssertion{Values: append([]string(nil), cfg.Values...)}, nil
+		return OneOfAssertion{
+			Values:        append([]string(nil), cfg.Values...),
+			CaseSensitive: caseSensitive,
+			Negate:        cfg.Negate,
+		}, nil
 	default:
 		return nil, fmt.Errorf("unknown assertion type %q", cfg.Type)
 	}
+}
+
+// validateAssertionFields rejects an optional field an assertion type does
+// not support.
+//
+// The rule exists because a silently ignored field is worse than a rejected
+// one: a suite that sets negate on a one_of assertion and passes when the
+// output was wrong is a gate that lies.
+func validateAssertionFields(cfg Config) error {
+	supported, ok := supportedFields[cfg.Type]
+	if !ok {
+		// An unknown type is reported by Compile with a clearer message.
+		return nil
+	}
+	if cfg.CaseSensitive != nil && !supported["case_sensitive"] {
+		return fmt.Errorf("%s does not support case_sensitive", cfg.Type)
+	}
+	if cfg.Negate && !supported["negate"] {
+		return fmt.Errorf("%s does not support negate", cfg.Type)
+	}
+	if cfg.Max != 0 {
+		return fmt.Errorf("%s does not support max", cfg.Type)
+	}
+	return nil
 }
 
 func CompileAll(configs []Config) ([]Assertion, error) {
@@ -89,88 +144,171 @@ func CompileAll(configs []Config) ([]Assertion, error) {
 }
 
 type EqualsAssertion struct {
-	Value  string
-	Negate bool
+	Value         string
+	CaseSensitive bool
+	Negate        bool
 }
 
 func (a EqualsAssertion) Assert(actual string) AssertionResult {
-	passed := (actual == a.Value) != a.Negate
+	equal := actual == a.Value
+	if !a.CaseSensitive {
+		equal = strings.EqualFold(actual, a.Value)
+	}
+	passed := equal != a.Negate
 	if passed {
 		return AssertionResult{Passed: true, Message: "equals assertion passed", Code: "assertion_passed"}
 	}
 	return AssertionResult{Passed: false, Message: "equals assertion failed", Code: "assertion_failed"}
 }
 
-func (a EqualsAssertion) Name() string { return "equals" }
+func (a EqualsAssertion) Name() string {
+	if a.Negate {
+		return "not_equals"
+	}
+	return "equals"
+}
 
-func (a EqualsAssertion) Describe() string { return "output should equal expected text" }
+func (a EqualsAssertion) Describe() string {
+	if a.Negate {
+		return "output should not equal expected text"
+	}
+	return "output should equal expected text"
+}
 
 type RegexAssertion struct {
-	Value   string
-	Pattern *regexp.Regexp
-	Negate  bool
+	Value         string
+	Pattern       *regexp.Regexp
+	CaseSensitive bool
+	Negate        bool
 }
 
 func (a RegexAssertion) Assert(actual string) AssertionResult {
-	passed := a.Pattern.MatchString(actual) != a.Negate
+	subject := actual
+	if !a.CaseSensitive {
+		subject = strings.ToLower(actual)
+	}
+	passed := a.Pattern.MatchString(subject) != a.Negate
 	if passed {
 		return AssertionResult{Passed: true, Message: "regex assertion passed", Code: "assertion_passed"}
 	}
 	return AssertionResult{Passed: false, Message: "regex assertion failed", Code: "assertion_failed"}
 }
 
-func (a RegexAssertion) Name() string { return "regex" }
+func (a RegexAssertion) Name() string {
+	if a.Negate {
+		return "not_regex"
+	}
+	return "regex"
+}
 
-func (a RegexAssertion) Describe() string { return "output should match regex" }
+func (a RegexAssertion) Describe() string {
+	if a.Negate {
+		return "output should not match regex"
+	}
+	return "output should match regex"
+}
 
 type OneOfAssertion struct {
-	Values []string
+	Values        []string
+	CaseSensitive bool
+	Negate        bool
 }
 
 func (a OneOfAssertion) Assert(actual string) AssertionResult {
+	found := false
 	for _, value := range a.Values {
-		if actual == value {
-			return AssertionResult{Passed: true, Message: "one_of assertion passed", Code: "assertion_passed"}
+		if actual == value || (!a.CaseSensitive && strings.EqualFold(actual, value)) {
+			found = true
+			break
 		}
+	}
+	passed := found != a.Negate
+	if passed {
+		return AssertionResult{Passed: true, Message: "one_of assertion passed", Code: "assertion_passed"}
 	}
 	return AssertionResult{Passed: false, Message: "one_of assertion failed", Code: "assertion_failed"}
 }
 
-func (a OneOfAssertion) Name() string { return "one_of" }
+func (a OneOfAssertion) Name() string {
+	if a.Negate {
+		return "not_one_of"
+	}
+	return "one_of"
+}
 
-func (a OneOfAssertion) Describe() string { return "output should equal one allowed value" }
+func (a OneOfAssertion) Describe() string {
+	if a.Negate {
+		return "output should not equal one allowed value"
+	}
+	return "output should equal one allowed value"
+}
 
-type IsJSONAssertion struct{}
+type IsJSONAssertion struct {
+	Negate bool
+}
 
 func (a IsJSONAssertion) Assert(actual string) AssertionResult {
 	if _, err := parseStrictJSON(actual); err != nil {
+		if a.Negate {
+			return AssertionResult{Passed: true, Message: "is_json assertion passed", Code: "assertion_passed"}
+		}
+		return AssertionResult{Passed: false, Message: "is_json assertion failed", Code: "assertion_failed"}
+	}
+	if a.Negate {
 		return AssertionResult{Passed: false, Message: "is_json assertion failed", Code: "assertion_failed"}
 	}
 	return AssertionResult{Passed: true, Message: "is_json assertion passed", Code: "assertion_passed"}
 }
 
-func (a IsJSONAssertion) Name() string { return "is_json" }
+func (a IsJSONAssertion) Name() string {
+	if a.Negate {
+		return "not_is_json"
+	}
+	return "is_json"
+}
 
-func (a IsJSONAssertion) Describe() string { return "output should be exactly one JSON value" }
+func (a IsJSONAssertion) Describe() string {
+	if a.Negate {
+		return "output should not be exactly one JSON value"
+	}
+	return "output should be exactly one JSON value"
+}
 
 type JSONSchemaAssertion struct {
 	Schema *jsonschema.Schema
+	Negate bool
 }
 
 func (a JSONSchemaAssertion) Assert(actual string) AssertionResult {
-	value, err := parseStrictJSON(actual)
-	if err != nil {
-		return AssertionResult{Passed: false, Message: "json_schema assertion failed: invalid JSON", Code: "assertion_failed"}
+	satisfied := a.satisfied(actual)
+	if satisfied != a.Negate {
+		return AssertionResult{Passed: true, Message: "json_schema assertion passed", Code: "assertion_passed"}
 	}
-	if err := a.Schema.Validate(value); err != nil {
-		return AssertionResult{Passed: false, Message: "json_schema assertion failed", Code: "assertion_failed"}
-	}
-	return AssertionResult{Passed: true, Message: "json_schema assertion passed", Code: "assertion_passed"}
+	return AssertionResult{Passed: false, Message: "json_schema assertion failed", Code: "assertion_failed"}
 }
 
-func (a JSONSchemaAssertion) Name() string { return "json_schema" }
+// satisfied reports whether the output satisfies the schema.
+func (a JSONSchemaAssertion) satisfied(actual string) bool {
+	value, err := parseStrictJSON(actual)
+	if err != nil {
+		return false
+	}
+	return a.Schema.Validate(value) == nil
+}
 
-func (a JSONSchemaAssertion) Describe() string { return "output should satisfy JSON Schema" }
+func (a JSONSchemaAssertion) Name() string {
+	if a.Negate {
+		return "not_json_schema"
+	}
+	return "json_schema"
+}
+
+func (a JSONSchemaAssertion) Describe() string {
+	if a.Negate {
+		return "output should not satisfy JSON Schema"
+	}
+	return "output should satisfy JSON Schema"
+}
 
 func compileJSONSchema(cfg Config) (Assertion, error) {
 	if cfg.Schema == nil && cfg.SchemaFile == "" {
@@ -183,11 +321,7 @@ func compileJSONSchema(cfg Config) (Assertion, error) {
 	var data []byte
 	var err error
 	if cfg.SchemaFile != "" {
-		path := cfg.SchemaFile
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(cfg.BaseDir, path)
-		}
-		data, err = os.ReadFile(path)
+		data, err = safefile.ReadInRoot(cfg.BaseDir, cfg.SchemaFile)
 		if err != nil {
 			return nil, fmt.Errorf("read schema_file: %w", err)
 		}
@@ -214,7 +348,7 @@ func compileJSONSchema(cfg Config) (Assertion, error) {
 	if err != nil {
 		return nil, fmt.Errorf("compile schema: %w", err)
 	}
-	return JSONSchemaAssertion{Schema: schema}, nil
+	return JSONSchemaAssertion{Schema: schema, Negate: cfg.Negate}, nil
 }
 
 func containsExternalRef(data []byte) bool {

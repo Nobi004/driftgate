@@ -3,7 +3,6 @@ package runner
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 	"testing"
 
@@ -12,6 +11,11 @@ import (
 	"github.com/nobi004/driftgate/internal/provider"
 	"github.com/nobi004/driftgate/internal/result"
 )
+
+// intPtr returns a pointer to an int.
+func intPtr(v int) *int {
+	return &v
+}
 
 type mockProvider struct {
 	response string
@@ -24,7 +28,7 @@ func (m *mockProvider) Generate(ctx context.Context, req provider.Request) (prov
 	if m.err != nil {
 		return provider.Response{}, m.err
 	}
-	return provider.Response{Text: m.response, TokensIn: provider.IntPtr(5), TokensOut: provider.IntPtr(7), Model: "actual-test-model"}, nil
+	return provider.Response{Text: m.response, TokensIn: intPtr(5), TokensOut: intPtr(7), Model: "actual-test-model"}, nil
 }
 
 func (m *mockProvider) Name() string {
@@ -233,39 +237,6 @@ func TestExecutePlanCanceledBeforeDispatch(t *testing.T) {
 	}
 	if p.calls != 0 {
 		t.Fatalf("provider should not be called after pre-cancel, got %d", p.calls)
-	}
-}
-
-func TestSaveBaseline(t *testing.T) {
-	t.Chdir(t.TempDir())
-	if err := os.MkdirAll(".driftgate", 0755); err != nil {
-		t.Fatalf("create .driftgate: %v", err)
-	}
-	run := result.NewRunArtifact(testPlan(), "test")
-	run.Cases[0].Status = result.StatusPass
-	run.Finish()
-
-	if err := saveBaseline(run); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	baseline, err := LoadBaseline()
-	if err != nil {
-		t.Fatalf("failed to load baseline: %v", err)
-	}
-	if len(baseline.Results) != 1 {
-		t.Errorf("expected 1 result, got %d", len(baseline.Results))
-	}
-	if baseline.Results[0].Name != "test one" {
-		t.Errorf("expected name 'test one', got %s", baseline.Results[0].Name)
-	}
-}
-
-func TestLoadBaseline_NotFound(t *testing.T) {
-	t.Chdir(t.TempDir())
-	_, err := LoadBaseline()
-	if err == nil {
-		t.Error("expected error for missing baseline file")
 	}
 }
 

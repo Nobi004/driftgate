@@ -3,10 +3,12 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
 	"github.com/joho/godotenv"
+	"github.com/nobi004/driftgate/internal/atomicfile"
 	baselinepkg "github.com/nobi004/driftgate/internal/baseline"
 	"github.com/nobi004/driftgate/internal/config"
 	"github.com/nobi004/driftgate/internal/provider"
@@ -37,17 +39,22 @@ var runCmd = &cobra.Command{
 			fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", warning)
 		}
 
+		allowedHeaderEnvs, _ := cmd.Root().PersistentFlags().GetStringSlice("allow-header-env")
+
 		cfg := provider.Config{
-			Provider: resolved.Provider,
-			Model:    resolved.Model,
-			BaseURL:  resolved.BaseURL,
-			APIKey:   resolved.APIKey,
-			Timeout:  resolved.Timeout,
+			Provider:           resolved.Provider,
+			Model:              resolved.Model,
+			BaseURL:            resolved.BaseURL,
+			AllowCustomBaseURL: resolved.BaseURLTrusted,
+			AllowedHeaderEnvs:  allowedHeaderEnvs,
+			APIKey:             resolved.APIKey,
+			Timeout:            resolved.Timeout,
 			HTTP: provider.HTTPConfig{
-				URL:             resolved.HTTP.URL,
-				Headers:         convertHTTPHeaders(resolved.HTTP.Headers),
-				Body:            resolved.HTTP.Body,
-				ResponsePointer: resolved.HTTP.ResponsePointer,
+				URL:               resolved.HTTP.URL,
+				Headers:           convertHTTPHeaders(resolved.HTTP.Headers),
+				Body:              resolved.HTTP.Body,
+				ResponsePointer:   resolved.HTTP.ResponsePointer,
+				AllowedHeaderEnvs: allowedHeaderEnvs,
 			},
 			Request: convertRequestShape(resolved.Request),
 		}
@@ -57,7 +64,7 @@ var runCmd = &cobra.Command{
 		}
 
 		r := runner.New(p, resolved.Concurrency)
-		baseline, _ := cmd.Flags().GetBool("baseline")
+
 		outputPath, _ := cmd.Flags().GetString("output")
 		markdownPath, _ := cmd.Flags().GetString("markdown")
 		junitPath, _ := cmd.Flags().GetString("junit")
@@ -70,9 +77,7 @@ var runCmd = &cobra.Command{
 		if err := validateOutputPaths([]string{suiteFile, comparePath}, []string{outputPath, markdownPath, junitPath, compareOutputPath, compareMarkdownPath}); err != nil {
 			return RuntimeError{Code: 2, Err: err}
 		}
-		if baseline {
-			return RuntimeError{Code: 2, Err: fmt.Errorf("--baseline is retired; use --output then baseline accept")}
-		}
+
 		if comparePath != "" {
 			base, loadErr := baselinepkg.LoadArtifact(comparePath)
 			if loadErr != nil {
@@ -92,7 +97,6 @@ var runCmd = &cobra.Command{
 		}
 		run, err := r.ExecutePlan(cmd.Context(), resolved, runner.RunOptions{
 			TagFilter:     tagFilter,
-			Baseline:      baseline,
 			CLIVersion:    version,
 			IncludeOutput: includeOutput,
 		})
@@ -214,6 +218,7 @@ func resolveOptionsFromFlags(cmd *cobra.Command, tagFilter string, requireCreden
 	concurrencyValue, _ := cmd.Root().PersistentFlags().GetInt("concurrency")
 	repeatValue, _ := cmd.Root().PersistentFlags().GetInt("repeat")
 	maxRequestsValue, _ := cmd.Root().PersistentFlags().GetInt("max-requests")
+	allowedHeaderEnvs, _ := cmd.Root().PersistentFlags().GetStringSlice("allow-header-env")
 
 	return config.ResolveOptions{
 		TagFilter:          tagFilter,
@@ -232,6 +237,7 @@ func resolveOptionsFromFlags(cmd *cobra.Command, tagFilter string, requireCreden
 		MaxRequests:        maxRequestsValue,
 		MaxRequestsSet:     flagChanged(cmd, "max-requests"),
 		RequireCredentials: requireCredentials,
+		AllowedHeaderEnvs:  allowedHeaderEnvs,
 	}
 }
 
@@ -243,7 +249,7 @@ func flagChanged(cmd *cobra.Command, name string) bool {
 func init() {
 	rootCmd.AddCommand(runCmd)
 	runCmd.Flags().String("tag", "", "filter tests by tag")
-	runCmd.Flags().Bool("baseline", false, "save results as new baseline")
+
 	runCmd.Flags().String("output", "", "write canonical JSON run artifact; use - for JSON stdout")
 	runCmd.Flags().String("markdown", "", "write Markdown run report")
 	runCmd.Flags().String("junit", "", "write JUnit XML run report")
@@ -297,30 +303,20 @@ func writeRunArtifact(path string, run *result.RunArtifact) error {
 	if path == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil && filepath.Dir(path) != "." {
-		return fmt.Errorf("create output directory: %w", err)
-	}
-	file, err := os.Create(path)
-	if err != nil {
-		return fmt.Errorf("create output: %w", err)
-	}
-	defer file.Close()
-	return writeRunJSON(file, run)
+	// The artifact is written in one step so a reader never sees a
+	// half-written file.
+	return atomicfile.Write(path, func(w io.Writer) error {
+		return writeRunJSON(w, run)
+	})
 }
 
 func writeReportFile(path string, write func(w interface{ Write([]byte) (int, error) }) error) error {
 	if path == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil && filepath.Dir(path) != "." {
-		return fmt.Errorf("create output directory: %w", err)
-	}
-	file, err := os.Create(path)
-	if err != nil {
-		return fmt.Errorf("create output: %w", err)
-	}
-	defer file.Close()
-	return write(file)
+	return atomicfile.Write(path, func(w io.Writer) error {
+		return write(w)
+	})
 }
 
 func writeRunJSON(w interface{ Write([]byte) (int, error) }, run *result.RunArtifact) error {

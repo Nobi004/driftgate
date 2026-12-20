@@ -5,8 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -27,6 +27,9 @@ func NewAnthropic(cfg Config) (Provider, error) {
 	if baseURL == "" {
 		baseURL = "https://api.anthropic.com"
 	}
+	if err := validateProviderBaseURL("anthropic", baseURL, cfg.AllowCustomBaseURL); err != nil {
+		return nil, err
+	}
 	return &anthropicProvider{
 		apiKey:  cfg.APIKey,
 		model:   cfg.Model,
@@ -38,12 +41,23 @@ func NewAnthropic(cfg Config) (Provider, error) {
 
 func (a *anthropicProvider) Name() string { return "anthropic" }
 
+// anthropicContentBlock is one block of an Anthropic message response.
+//
+// Anthropic answers a schema-constrained request with a tool_use block that
+// carries the model output in input, and a plain request with a text block.
+type anthropicContentBlock struct {
+	Type  string          `json:"type"`
+	Text  string          `json:"text"`
+	Input json.RawMessage `json:"input"`
+}
+
 func (a *anthropicProvider) Generate(ctx context.Context, genReq Request) (Response, error) {
 	start := time.Now()
 
 	payload := map[string]interface{}{
-		"model":      a.model,
-		"max_tokens": 1024,
+		"model":       a.model,
+		"temperature": 0.0, // deterministic for testing
+		"max_tokens":  1024,
 		"messages": []map[string]string{
 			{"role": "user", "content": genReq.Prompt},
 		},
@@ -88,17 +102,18 @@ func (a *anthropicProvider) Generate(ctx context.Context, genReq Request) (Respo
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		bodyBytes, _ := io.ReadAll(resp.Body)
-		return Response{}, fmt.Errorf("anthropic API error %d: %s", resp.StatusCode, string(bodyBytes))
+		bodyBytes, readErr := readLimited(resp.Body)
+		if readErr != nil {
+			return Response{}, readErr
+		}
+		return Response{}, newProviderError(resp.StatusCode, "anthropic", safeBody(bodyBytes))
 	}
 
 	var result struct {
-		Content []struct {
-			Text string `json:"text"`
-		} `json:"content"`
-		Usage struct {
-			InputTokens  int `json:"input_tokens"`
-			OutputTokens int `json:"output_tokens"`
+		Content []anthropicContentBlock `json:"content"`
+		Usage   struct {
+			InputTokens  *int `json:"input_tokens"`
+			OutputTokens *int `json:"output_tokens"`
 		} `json:"usage"`
 	}
 
@@ -110,31 +125,54 @@ func (a *anthropicProvider) Generate(ctx context.Context, genReq Request) (Respo
 		return Response{}, fmt.Errorf("empty response from anthropic")
 	}
 
+	text, err := anthropicContentText(result.Content)
+	if err != nil {
+		return Response{}, err
+	}
+
 	return Response{
-		Text:      result.Content[0].Text,
-		TokensIn:  IntPtr(result.Usage.InputTokens),
-		TokensOut: IntPtr(result.Usage.OutputTokens),
+		Text:      text,
+		TokensIn:  result.Usage.InputTokens,
+		TokensOut: result.Usage.OutputTokens,
 		Latency:   time.Since(start),
 		Model:     a.model,
 	}, nil
 }
 
-func (a *anthropicProvider) Health(ctx context.Context) error {
-	// Anthropic doesn't have a simple health endpoint; do a minimal request
-	req, err := http.NewRequestWithContext(ctx, "GET", a.baseURL+"/v1/models", nil)
-	if err != nil {
-		return err
+// anthropicContentText extracts the model output from an Anthropic content
+// block list.
+//
+// Anthropic constrains structured output through a tool definition, so the
+// answer arrives as a tool_use block rather than a text block. Reading only the
+// first block would therefore return an empty string for every structured
+// output request, which silently failed every is_json and json_schema
+// assertion. A tool_use block is decoded as the JSON document the model
+// produced; otherwise every text block is joined.
+func anthropicContentText(blocks []anthropicContentBlock) (string, error) {
+	textParts := make([]string, 0, len(blocks))
+	for _, block := range blocks {
+		switch block.Type {
+		case "tool_use":
+			if len(block.Input) == 0 {
+				continue
+			}
+			decoded, err := decodeJSONValue(block.Input)
+			if err != nil {
+				return "", fmt.Errorf("decode anthropic tool_use input: %w", err)
+			}
+			encoded, err := canonicalJSON(decoded)
+			if err != nil {
+				return "", err
+			}
+			return encoded, nil
+		case "text", "":
+			if block.Text != "" {
+				textParts = append(textParts, block.Text)
+			}
+		}
 	}
-	req.Header.Set("x-api-key", a.apiKey)
-
-	resp, err := a.client.Do(req)
-	if err != nil {
-		return err
+	if len(textParts) == 0 {
+		return "", fmt.Errorf("anthropic response contained no text or tool_use content")
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("anthropic health check failed: %d", resp.StatusCode)
-	}
-	return nil
+	return strings.Join(textParts, ""), nil
 }

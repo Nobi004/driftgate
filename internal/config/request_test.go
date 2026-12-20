@@ -11,7 +11,7 @@ version: 1
 suite_id: request-suite
 provider: openai-compatible
 model: test-model
-base_url: https://example.invalid/v1
+base_url: http://127.0.0.1:8080/v1
 request:
   system_prompt: "You are a classifier."
   temperature: 0.25
@@ -65,7 +65,7 @@ version: 1
 suite_id: plain-suite
 provider: openai-compatible
 model: test-model
-base_url: https://example.invalid/v1
+base_url: http://127.0.0.1:8080/v1
 tests:
   - id: one
     name: test one
@@ -129,7 +129,7 @@ version: 1
 suite_id: bad-request-suite
 provider: openai-compatible
 model: test-model
-base_url: https://example.invalid/v1
+base_url: http://127.0.0.1:8080/v1
 `+tc.block+`
 tests:
   - id: one

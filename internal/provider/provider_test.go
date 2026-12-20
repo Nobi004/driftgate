@@ -76,6 +76,7 @@ func TestHTTPProviderStructuredBodyAndPointer(t *testing.T) {
 			Headers: map[string]HTTPHeader{
 				"Authorization": {Env: "APP_TOKEN", Prefix: "Bearer "},
 			},
+			AllowedHeaderEnvs: []string{"APP_TOKEN"},
 			Body: map[string]any{
 				"message": "{{.Prompt}}",
 			},

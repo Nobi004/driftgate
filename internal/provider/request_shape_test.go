@@ -131,10 +131,15 @@ func TestCompatibleProviderOmitsRequestFieldsWhenUnset(t *testing.T) {
 		t.Fatalf("generate: %v", err)
 	}
 
-	for _, field := range []string{"temperature", "max_tokens", "seed", "response_format", "system"} {
+	for _, field := range []string{"max_tokens", "seed", "response_format", "system"} {
 		if _, present := body[field]; present {
 			t.Errorf("unexpected %s in a default request: %v", field, body)
 		}
+	}
+	// Every provider uses the same default temperature so that a baseline
+	// recorded against one provider behaves like a baseline against another.
+	if got := body["temperature"]; got != 0.0 {
+		t.Errorf("temperature = %v, want 0", got)
 	}
 }
 
@@ -182,9 +187,13 @@ func TestOllamaProviderHonoursRequestShape(t *testing.T) {
 	if body["format"] != "json" {
 		t.Errorf("format = %v, want json", body["format"])
 	}
+	system, _ := body["system"].(string)
+	if system != "Be terse." {
+		t.Errorf("system = %q, want the configured system prompt", system)
+	}
 	prompt, _ := body["prompt"].(string)
-	if prompt != "Be terse.\n\nhello" {
-		t.Errorf("prompt = %q, want the system prompt prepended", prompt)
+	if prompt != "hello" {
+		t.Errorf("prompt = %q, want the user prompt unchanged", prompt)
 	}
 }
 

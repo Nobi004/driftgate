@@ -2,10 +2,8 @@ package runner
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -22,16 +20,10 @@ type Runner struct {
 type RunOptions struct {
 	SuiteFile     string
 	TagFilter     string
-	Baseline      bool
 	Model         string
 	Provider      string
 	CLIVersion    string
 	IncludeOutput bool
-}
-
-type Baseline struct {
-	RunAt   time.Time           `json:"run_at"`
-	Results []result.CaseResult `json:"results"`
 }
 
 func New(p provider.Provider, concurrency int) *Runner {
@@ -80,11 +72,6 @@ func (r *Runner) ExecutePlan(ctx context.Context, plan *config.ResolvedSuite, op
 	}
 
 	artifact.Finish()
-	if opts.Baseline {
-		if err := saveBaseline(artifact); err != nil {
-			return artifact, fmt.Errorf("save baseline: %w", err)
-		}
-	}
 
 	return artifact, nil
 }
@@ -123,6 +110,49 @@ func providerFailureMessage(apiKeySource string) string {
 		return base
 	}
 	return fmt.Sprintf("%s (credential read from %s)", base, apiKeySource)
+}
+
+// retryable reports whether repeating a failed request could plausibly
+// succeed.
+//
+// A rejected credential, a malformed request and an undecodable response are
+// permanent failures. Retrying them spends billed calls on requests that
+// cannot work.
+//
+// An error that carries no class is treated as retryable. A custom provider
+// that does not use the typed error has no way to say whether its failure is
+// permanent, so the previous behaviour of retrying it is kept.
+func retryable(err error) bool {
+	providerErr, ok := provider.AsProviderError(err)
+	if !ok {
+		return true
+	}
+	return providerErr.Retryable()
+}
+
+// providerErrorDetail describes a provider failure without leaking the
+// provider payload or the credential value.
+//
+// The HTTP status code and the failure class are recorded so that a 401, a
+// 429, a 500 and a refused connection can be told apart. The response body is
+// never included: it can echo back the prompt or the credential.
+func providerErrorDetail(err error, apiKeySource string) *result.ErrorDetail {
+	providerErr, ok := provider.AsProviderError(err)
+	if !ok {
+		return result.Error(result.ErrorProvider, providerFailureMessage(apiKeySource))
+	}
+
+	message := fmt.Sprintf("provider request failed (%s)", providerErr.Class)
+	if providerErr.StatusCode > 0 {
+		message = fmt.Sprintf("provider request failed (%s, HTTP %d)", providerErr.Class, providerErr.StatusCode)
+	}
+	if apiKeySource != "" {
+		message = fmt.Sprintf("%s (credential read from %s)", message, apiKeySource)
+	}
+
+	detail := result.Error(result.ErrorProvider, message)
+	detail.HTTPStatus = providerErr.StatusCodePtr()
+	return detail
 }
 
 func (r *Runner) executeCase(ctx context.Context, tc config.ResolvedTest, repeat, maxRetries int, timeout time.Duration, includeOutput bool, apiKeySource string) result.CaseResult {
@@ -191,18 +221,21 @@ func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, inde
 			sampleResult.Error = result.Error(code, ctx.Err().Error())
 			return sampleResult
 		}
-		if attempt <= maxRetries {
-			if sleepErr := sleepWithContext(ctx, retryDelay(attempt)); sleepErr != nil {
-				status, code := contextErrorStatus(sleepErr)
-				sampleResult.Status = status
-				sampleResult.Error = result.Error(code, sleepErr.Error())
-				return sampleResult
-			}
+		if attempt > maxRetries || !retryable(err) {
+			// The request cannot succeed on a retry, so stop instead of
+			// spending another billed call on it.
+			break
+		}
+		if sleepErr := sleepWithContext(ctx, retryDelay(attempt)); sleepErr != nil {
+			status, code := contextErrorStatus(sleepErr)
+			sampleResult.Status = status
+			sampleResult.Error = result.Error(code, sleepErr.Error())
+			return sampleResult
 		}
 	}
 	if err != nil {
 		sampleResult.Status = result.StatusError
-		sampleResult.Error = result.Error(result.ErrorProvider, providerFailureMessage(apiKeySource))
+		sampleResult.Error = providerErrorDetail(err, apiKeySource)
 		return sampleResult
 	}
 
@@ -278,38 +311,4 @@ func truncate(value string, limit int) (string, bool) {
 		return value, false
 	}
 	return strings.ToValidUTF8(value[:limit], ""), true
-}
-
-func saveBaseline(run *result.RunArtifact) error {
-	baseline := Baseline{
-		RunAt:   time.Now().UTC(),
-		Results: run.Cases,
-	}
-
-	data, err := json.MarshalIndent(baseline, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	file, err := os.OpenFile(".driftgate/baseline.json", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-	_, err = file.Write(data)
-	return err
-}
-
-func LoadBaseline() (*Baseline, error) {
-	data, err := os.ReadFile(".driftgate/baseline.json")
-	if err != nil {
-		return nil, err
-	}
-
-	var baseline Baseline
-	if err := json.Unmarshal(data, &baseline); err != nil {
-		return nil, err
-	}
-
-	return &baseline, nil
 }

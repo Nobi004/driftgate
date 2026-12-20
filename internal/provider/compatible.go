@@ -26,7 +26,10 @@ func NewCompatible(cfg Config) (Provider, error) {
 	if cfg.BaseURL == "" {
 		return nil, fmt.Errorf("openai-compatible provider requires base_url")
 	}
-	if cfg.APIKey == "" && !isLoopbackURL(cfg.BaseURL) {
+	if err := validateProviderBaseURL("openai-compatible", cfg.BaseURL, cfg.AllowCustomBaseURL); err != nil {
+		return nil, err
+	}
+	if cfg.APIKey != "" && !isLoopbackURL(cfg.BaseURL) {
 		return nil, fmt.Errorf("openai-compatible provider requires api key for non-loopback endpoints")
 	}
 	return &compatibleProvider{
@@ -43,7 +46,8 @@ func (p *compatibleProvider) Name() string { return "openai-compatible" }
 func (p *compatibleProvider) Generate(ctx context.Context, req Request) (Response, error) {
 	start := time.Now()
 	payload := map[string]any{
-		"model": p.model,
+		"model":       p.model,
+		"temperature": 0.0, // deterministic for testing
 		"messages": []map[string]string{
 			{"role": "user", "content": req.Prompt},
 		},
@@ -90,7 +94,7 @@ func (p *compatibleProvider) Generate(ctx context.Context, req Request) (Respons
 	}
 	resp, err := p.client.Do(httpReq)
 	if err != nil {
-		return Response{}, fmt.Errorf("compatible request failed: %w", err)
+		return Response{}, newNetworkError("compatible", err)
 	}
 	defer resp.Body.Close()
 	respBody, err := readLimited(resp.Body)
@@ -98,7 +102,7 @@ func (p *compatibleProvider) Generate(ctx context.Context, req Request) (Respons
 		return Response{}, err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return Response{}, fmt.Errorf("compatible API error %d: %s", resp.StatusCode, safeBody(respBody))
+		return Response{}, newProviderError(resp.StatusCode, "compatible", safeBody(respBody))
 	}
 	var decoded struct {
 		Model   string `json:"model"`
@@ -129,10 +133,6 @@ func (p *compatibleProvider) Generate(ctx context.Context, req Request) (Respons
 		Latency:   time.Since(start),
 		Model:     actualModel,
 	}, nil
-}
-
-func (p *compatibleProvider) Health(ctx context.Context) error {
-	return nil
 }
 
 func readLimited(r io.Reader) ([]byte, error) {

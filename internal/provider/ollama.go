@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 )
@@ -19,9 +18,15 @@ type ollamaProvider struct {
 
 // NewOllama creates an Ollama local inference provider
 func NewOllama(cfg Config) (Provider, error) {
+	if cfg.Model == "" {
+		return nil, fmt.Errorf("ollama provider requires model")
+	}
 	baseURL := cfg.BaseURL
 	if baseURL == "" {
 		baseURL = "http://localhost:11434"
+	}
+	if err := validateProviderBaseURL("ollama", baseURL, cfg.AllowCustomBaseURL); err != nil {
+		return nil, err
 	}
 	return &ollamaProvider{
 		model:   cfg.Model,
@@ -61,9 +66,9 @@ func (o *ollamaProvider) Generate(ctx context.Context, genReq Request) (Response
 		payload["format"] = o.request.ResponseSchema
 	}
 	if o.request.SystemPrompt != "" {
-		// Ollama has no system role; the system prompt is prepended to the
-		// user turn so the model still receives it.
-		payload["prompt"] = o.request.SystemPrompt + "\n\n" + genReq.Prompt
+		// Ollama has a system field, so the system prompt is sent the way a
+		// real application sends it rather than glued onto the user prompt.
+		payload["system"] = o.request.SystemPrompt
 	}
 
 	body, err := json.Marshal(payload)
@@ -79,20 +84,23 @@ func (o *ollamaProvider) Generate(ctx context.Context, genReq Request) (Response
 
 	resp, err := o.client.Do(httpReq)
 	if err != nil {
-		return Response{}, fmt.Errorf("ollama request failed: (is ollama running?) %w", err)
+		return Response{}, newNetworkError("ollama", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		bodyBytes, _ := io.ReadAll(resp.Body)
-		return Response{}, fmt.Errorf("ollama error %d: %s", resp.StatusCode, string(bodyBytes))
+		bodyBytes, readErr := readLimited(resp.Body)
+		if readErr != nil {
+			return Response{}, readErr
+		}
+		return Response{}, newProviderError(resp.StatusCode, "ollama", safeBody(bodyBytes))
 
 	}
 	var result struct {
 		Response    string `json:"response"`
 		Done        bool   `json:"done"`
-		EvalCount   int    `json:"eval_count"`        // Tokens generated
-		PromptCount int    `json:"prompt_eval_count"` // Tokens in prompt
+		EvalCount   *int   `json:"eval_count"`        // Tokens generated
+		PromptCount *int   `json:"prompt_eval_count"` // Tokens in prompt
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
@@ -100,29 +108,11 @@ func (o *ollamaProvider) Generate(ctx context.Context, genReq Request) (Response
 	}
 	return Response{
 		Text:      result.Response,
-		TokensIn:  IntPtr(result.PromptCount),
-		TokensOut: IntPtr(result.EvalCount),
+		TokensIn:  result.PromptCount,
+		TokensOut: result.EvalCount,
 		Latency:   time.Since(start),
 		Model:     o.model,
 	}, nil
-}
-
-func (o *ollamaProvider) Health(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, "GET", o.baseURL+"/api/tags", nil)
-	if err != nil {
-		return err
-	}
-
-	resp, err := o.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("ollama not reachable at %s (run 'ollama serve'): %w", o.baseURL, err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("ollama health check failed: %d", resp.StatusCode)
-	}
-	return nil
 }
 
 // ListModels returns available models from the local Ollama instance
