@@ -10,7 +10,7 @@ A developer can download DriftGate without installing Go, understand the offline
 
 Keep the launch fully free: no account, paid CLI features, required artifact upload, or hosted inference supplied by DriftGate. Live provider, hardware, and CI costs remain the user's responsibility.
 
-This plan follows the [competitive audit](COMPETITIVE_AUDIT_2026-09.md) and operationalizes the [release checklist](RELEASE_CHECKLIST.md). Earlier DG plans describe implementation history; this is the execution order for remaining release work. It does not claim that prior local tests establish current release readiness.
+This plan operationalizes the [release checklist](RELEASE_CHECKLIST.md). Earlier DG plans describe implementation history; this is the execution order for remaining release work. It does not claim that prior local tests establish current release readiness.
 
 ## 2. Scope and Release Stages
 

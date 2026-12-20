@@ -23,6 +23,11 @@ Implemented now:
 - Supported assertions: `contains`, `equals`, `regex`, `is_json`, `json_schema`, and `one_of`.
 - Runtime controls now include `--timeout`, `--concurrency`, `--repeat`, `--max-requests`, and `retry.max_retries`.
 - Result cases now distinguish assertion failures from provider/runtime errors.
+- A provider failure records its HTTP status code and a failure class, and only a rate limit, a server error or a network error is retried.
+- Every provider uses the same default temperature of 0, so a baseline recorded against one provider behaves like a baseline against another.
+- Validation rejects an unknown field in every block, including `http`, `retry` and `policy`, and rejects an optional assertion field the assertion type does not support.
+- A provider credential is only sent over HTTPS, and only to the provider's own host unless the endpoint comes from a command line flag or an action input.
+- A suite may only read a `DRIFTGATE_` variable, or a variable named with `--allow-header-env`, into an outbound request header.
 - JSON artifacts include schema/hash versions, target hashes, verdict reasons, summary counts, latency diagnostics, and nullable token usage.
 - `driftgate run --markdown PATH` and `--junit PATH` export human and CI reports.
 - `driftgate baseline accept` promotes a passing live run to an accepted baseline.
@@ -44,7 +49,7 @@ Not shipped yet:
 - Live hosted-provider verification beyond Groq. The v0.3.0 candidate was verified against a live Groq call and a live HTTP round trip against a local application. Anthropic was attempted and rejected with HTTP 401 by the configured credential, so it stays unverified. Ollama and OpenAI-compatible had no reachable server. See the [provider matrix](docs/releases/v0.3-evidence.md#live-provider-verification).
 - External pilot evidence. No third-party repository has yet run a sustained release gate.
 
-See [v0.2 implementation plan](docs/V0.2_IMPLEMENTATION_PLAN.md) and [free launch plan](docs/FREE_LAUNCH_PLAN.md) for the full roadmap.
+See the [v0.2 implementation plan](docs/V0.2_IMPLEMENTATION_PLAN.md) and the [release readiness plan](docs/RELEASE_READY_IMPROVEMENT_PLAN.md) for the full roadmap.
 
 ## Install
 
@@ -181,10 +186,12 @@ driftgate validate .driftgate/suite.yaml --tag smoke
 
 Validation catches:
 
-- Unknown YAML fields.
+- Unknown YAML fields, in every block: the root, a test, an assertion, the
+  `http`, `retry` and `policy` blocks, and the `request` block.
 - Duplicate YAML keys.
 - Missing `suite_id` or test IDs in v1 suites.
 - Duplicate test IDs.
+- An optional assertion field the assertion type does not support.
 - Unknown assertion types.
 - Empty assertion lists.
 - Missing template variables.
@@ -237,6 +244,12 @@ Or gate in one command:
 ```bash
 driftgate run .driftgate/suite.yaml --compare .driftgate/baseline.json --compare-output artifacts/comparison.json
 ```
+
+
+A changed prompt does not block a comparison. The comparison reports
+`prompt_changed` so the change is visible, but the gate still passes when the
+candidate behaviour is unchanged. A changed assertion, a changed target, a
+changed policy and a changed suite are incompatible and block the comparison.
 
 ### `demo`
 
@@ -355,13 +368,30 @@ tests:
 | `id` | New suites | Stable test identity, unique in the suite. |
 | `name` | Yes | Human-readable test name. |
 | `tags` | Optional | Exact-match tags for `--tag`. |
-| `prompt` | Yes, unless `prompt_file` is set | Prompt text. Go template variables are supported. |
+| `prompt` | Yes, unless `prompt_file` is set | Prompt text. Go template variables are supported. A literal brace pair must be doubled; a single brace needs no escaping. |
 | `prompt_file` | Yes, unless `prompt` is set | Prompt file path, resolved relative to the suite. Exactly one of `prompt` or `prompt_file` is allowed. |
 | `variables` | Optional | String values available to the prompt as `{{.Name}}`. |
 | `assertions` | Yes | Assertion list. |
 | `skip` | Optional | Skip this test while keeping it visible in validation. |
 
 ## Assertions
+
+An assertion type accepts only the optional fields it understands. A field
+that a type does not support is an error, never a silent no-op, so a suite
+cannot pass when the author expected it to fail.
+
+| Type | `value` | `values` | `schema` / `schema_file` | `case_sensitive` | `negate` |
+| --- | --- | --- | --- | --- | --- |
+| `contains` | Required | | | Yes | Yes |
+| `equals` | Optional | | | Yes | Yes |
+| `regex` | Required | | | Yes | Yes |
+| `one_of` | | Required | | Yes | Yes |
+| `is_json` | | | | No | Yes |
+| `json_schema` | | | Required | No | Yes |
+
+`case_sensitive` defaults to `true`, so an unset field compares exactly. Set
+it to `false` to ignore case. `negate: true` inverts the outcome of the
+assertion.
 
 ### `contains`
 
@@ -376,7 +406,7 @@ assertions:
 Behavior:
 
 - `value` is required and must be nonempty.
-- `case_sensitive` defaults to `false`.
+- `case_sensitive` defaults to `true`.
 - `negate: true` checks that the response does not contain the value.
 
 ### `equals`
@@ -415,7 +445,9 @@ assertions:
           type: string
 ```
 
-Use `schema_file` instead of `schema` to keep larger schemas beside the suite. External JSON Schema references are rejected for deterministic local validation.
+Use `schema_file` instead of `schema` to keep larger schemas beside the suite.
+External JSON Schema references are rejected for deterministic local
+validation. A schema file must sit inside the suite directory.
 
 ### `one_of`
 
@@ -503,6 +535,33 @@ http:
 
 HTTP URLs must be HTTPS unless they point at loopback. Redirects are disabled, request bodies are JSON, response pointers use JSON Pointer, and the selected response value must be a string.
 
+### Credential and endpoint rules
+
+A suite file is a file in your repository, so anyone who can open a pull
+request can write one. Driftgate applies these rules so that a suite file
+cannot redirect a credential or read a secret:
+
+- **HTTPS only.** A provider endpoint must use HTTPS unless it points at
+  loopback. A suite file cannot downgrade a request to plain HTTP.
+- **The official host only.** A hosted provider credential is sent to that
+  provider's own host. A custom host is accepted only when the endpoint comes
+  from a command line flag or an action input, never from a suite file, a
+  `.env` file or an environment variable.
+- **Named header variables only.** A suite may read an environment variable
+  into a request header only when the variable starts with `DRIFTGATE_` or
+  the operator named it with `--allow-header-env`. A suite cannot read
+  `AWS_SECRET_ACCESS_KEY` or any other runner secret.
+- **Suite directory only.** A `prompt_file` or `schema_file` must sit inside
+  the suite directory. A path that leaves it is refused, so a prompt cannot be
+  read from `/etc` and sent to the provider.
+
+In the GitHub Action, the `base-url` and `allow-header-env` inputs are the
+trusted way to name a custom endpoint or an extra header variable.
+
+Do not use `pull_request_target` with this action. It runs the workflow with
+the secrets of the base branch, which lets a pull request change the suite
+file and redirect a credential.
+
 Driftgate is free and open source. Live tests run against your local model or your own provider account; external API, CI, hardware, or model costs may apply.
 
 ## Exit Codes
@@ -556,6 +615,8 @@ Pin `version` to an exact published release such as `v0.2.0`. The action refuses
 | `comment` | `true` | Post the summary comment on the pull request. |
 | `provider-key-env` | — | Name of the environment variable holding the provider key. |
 | `api-key` | — | Provider key value. Prefer `provider-key-env` and the CI secret store. |
+| `base-url` | — | Custom provider endpoint. Must use HTTPS. May name a host other than the provider's own, because the value comes from the workflow. |
+| `allow-header-env` | — | Space separated environment variables the suite may read into an outbound request header. |
 
 Outputs are `verdict` (`pass`, `fail`, `error`, or `canceled`), `exit-code`, `run-artifact`, and `comparison-artifact`.
 
@@ -601,7 +662,7 @@ The source-build example above is for development. For release use, follow the [
 | `3` | Check endpoint availability, credentials, timeout, and output-directory access. Provider payloads are intentionally omitted from default errors. |
 | `130` | The run was canceled; rerun before making a release decision. |
 
-HTTP responses must select a string; object/array response support is deferred. JSON/schema assertions check the selected text, not factual accuracy. Native exports are JSON, Markdown, and JUnit; the development browser test page is not a shipped dashboard. Live verification status is recorded per provider/model in the release evidence.
+A response pointer may select any JSON value. A selected string is used as-is; any other value is serialised as canonical JSON with sorted keys, so a `json_schema` assertion can validate it directly. JSON/schema assertions check the selected text, not factual accuracy. Native exports are JSON, Markdown, and JUnit; the development browser test page is not a shipped dashboard. Live verification status is recorded per provider/model in the release evidence.
 
 ## Development
 
@@ -657,9 +718,6 @@ driftgate/
 │   ├── report/
 │   └── runner/
 ├── docs/
-│   ├── FREE_LAUNCH_PLAN.md
-│   ├── MARKET_RESEARCH.md
-│   ├── OPENCODE_IMPLEMENTATION_INSTRUCTIONS.md
 │   ├── DG03_DG07_IMPLEMENTATION_PLAN.md
 │   ├── DG08_DG11_COMPLETION_PLAN.md
 │   ├── MIGRATION_V0.2.md
