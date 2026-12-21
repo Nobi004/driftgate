@@ -681,7 +681,7 @@ func validateHTTPConfig(cfg HTTPConfig, allowedHeaderEnvs []string) error {
 		}
 		if !endpoint.IsAllowedHeaderEnv(header.Env, allowedHeaderEnvs) {
 			return fmt.Errorf(
-				"http.headers.%s.env %q is not allowed; name it with --allow-header-env or use a variable starting with DRIFTGATE_",
+				"http.headers.%s.env %q is not allowed; name it with --allow-header-env or use a variable starting with DRIFTGATE_ (DRIFTGATE_API_KEY must always be named)",
 				name, header.Env)
 		}
 	}

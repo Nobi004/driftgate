@@ -104,14 +104,18 @@ func ValidateProviderBaseURL(providerName, rawURL string, allowCustomEndpoint bo
 // can name any environment variable on the runner. Without this rule a suite
 // could send a CI secret to its own endpoint. Only variables the operator
 // named explicitly, or variables in the Driftgate namespace, are allowed.
+//
+// DRIFTGATE_API_KEY is the exception to the namespace rule. The GitHub Action
+// puts its api-key input there, so a suite that could read it would send the
+// provider key to any host it names. It must be named explicitly.
 func IsAllowedHeaderEnv(envName string, allowed []string) bool {
-	if strings.HasPrefix(envName, "DRIFTGATE_") {
-		return true
-	}
 	for _, candidate := range allowed {
 		if candidate == envName {
 			return true
 		}
 	}
-	return false
+	if envName == "DRIFTGATE_API_KEY" {
+		return false
+	}
+	return strings.HasPrefix(envName, "DRIFTGATE_")
 }

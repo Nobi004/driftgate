@@ -27,7 +27,7 @@ Implemented now:
 - Every provider uses the same default temperature of 0, so a baseline recorded against one provider behaves like a baseline against another.
 - Validation rejects an unknown field in every block, including `http`, `retry` and `policy`, and rejects an optional assertion field the assertion type does not support.
 - A provider credential is only sent over HTTPS, and only to the provider's own host unless the endpoint comes from a command line flag or an action input.
-- A suite may only read a `DRIFTGATE_` variable, or a variable named with `--allow-header-env`, into an outbound request header.
+- A suite may only read a `DRIFTGATE_` variable, or a variable named with `--allow-header-env`, into an outbound request header. `DRIFTGATE_API_KEY` must always be named.
 - JSON artifacts include schema/hash versions, target hashes, verdict reasons, summary counts, latency diagnostics, and nullable token usage.
 - `driftgate run --markdown PATH` and `--junit PATH` export human and CI reports.
 - `driftgate baseline accept` promotes a passing live run to an accepted baseline.
@@ -550,7 +550,9 @@ cannot redirect a credential or read a secret:
 - **Named header variables only.** A suite may read an environment variable
   into a request header only when the variable starts with `DRIFTGATE_` or
   the operator named it with `--allow-header-env`. A suite cannot read
-  `AWS_SECRET_ACCESS_KEY` or any other runner secret.
+  `AWS_SECRET_ACCESS_KEY` or any other runner secret. `DRIFTGATE_API_KEY`
+  holds the action's `api-key` input, so it is readable only when the
+  operator names it with `--allow-header-env`.
 - **Suite directory only.** A `prompt_file` or `schema_file` must sit inside
   the suite directory. A path that leaves it is refused, so a prompt cannot be
   read from `/etc` and sent to the provider.

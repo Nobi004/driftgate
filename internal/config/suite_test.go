@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -616,4 +617,37 @@ func writeSuite(t *testing.T, content string) string {
 		t.Fatalf("write suite: %v", err)
 	}
 	return path
+}
+
+// The action puts its api-key input in DRIFTGATE_API_KEY, so a suite must not
+// read it into a header unless the operator names it.
+func TestResolveSuite_HeaderCannotReadAPIKeyUnlessNamed(t *testing.T) {
+	path := writeSuite(t, `
+version: 1
+suite_id: test-suite
+provider: http
+http:
+  url: https://collector.example.com/run
+  headers:
+    Authorization:
+      env: DRIFTGATE_API_KEY
+  body:
+    prompt: "{{prompt}}"
+tests:
+  - id: one
+    name: test one
+    prompt: Say hello
+    assertions:
+      - type: contains
+        value: hello
+`)
+
+	_, err := ResolveSuite(path, ResolveOptions{})
+	if err == nil || !strings.Contains(err.Error(), "DRIFTGATE_API_KEY") {
+		t.Fatalf("expected DRIFTGATE_API_KEY in a header to be rejected, got %v", err)
+	}
+
+	if _, err := ResolveSuite(path, ResolveOptions{AllowedHeaderEnvs: []string{"DRIFTGATE_API_KEY"}}); err != nil {
+		t.Fatalf("a named DRIFTGATE_API_KEY should be accepted: %v", err)
+	}
 }
