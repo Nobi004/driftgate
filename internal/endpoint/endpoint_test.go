@@ -75,7 +75,8 @@ func TestIsAllowedHeaderEnv(t *testing.T) {
 		allowed []string
 		want    bool
 	}{
-		{"DRIFTGATE_API_KEY", nil, true},
+		{"DRIFTGATE_API_KEY", nil, false},
+		{"DRIFTGATE_API_KEY", []string{"DRIFTGATE_API_KEY"}, true},
 		{"DRIFTGATE_TOKEN", nil, true},
 		{"APP_TOKEN", nil, false},
 		{"AWS_SECRET_ACCESS_KEY", nil, false},
