@@ -619,6 +619,34 @@ func writeSuite(t *testing.T, content string) string {
 	return path
 }
 
+// The GitHub Action always sets DRIFTGATE_BASE_URL, empty when its base-url
+// input is not given. An empty value must not replace the suite's base_url.
+func TestResolveSuite_EmptyBaseURLEnvKeepsSuiteValue(t *testing.T) {
+	t.Setenv("DRIFTGATE_BASE_URL", "")
+	path := writeSuite(t, `
+version: 1
+suite_id: test-suite
+provider: openai-compatible
+model: local-model
+base_url: http://127.0.0.1:8080/v1
+tests:
+  - id: one
+    name: test one
+    prompt: Say hello
+    assertions:
+      - type: contains
+        value: hello
+`)
+
+	resolved, err := ResolveSuite(path, ResolveOptions{})
+	if err != nil {
+		t.Fatalf("an empty DRIFTGATE_BASE_URL should be ignored: %v", err)
+	}
+	if resolved.BaseURL != "http://127.0.0.1:8080/v1" {
+		t.Fatalf("expected the suite base_url, got %q", resolved.BaseURL)
+	}
+}
+
 // The action puts its api-key input in DRIFTGATE_API_KEY, so a suite must not
 // read it into a header unless the operator names it.
 func TestResolveSuite_HeaderCannotReadAPIKeyUnlessNamed(t *testing.T) {

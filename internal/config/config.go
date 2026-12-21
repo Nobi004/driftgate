@@ -594,7 +594,7 @@ func resolveString(name, yamlValue, flagValue string, flagSet bool) (string, boo
 	if flagSet {
 		return flagValue, true
 	}
-	if envValue, ok := os.LookupEnv("DRIFTGATE_" + name); ok {
+	if envValue := os.Getenv("DRIFTGATE_" + name); envValue != "" {
 		return envValue, true
 	}
 	return yamlValue, false
@@ -603,11 +603,15 @@ func resolveString(name, yamlValue, flagValue string, flagSet bool) (string, boo
 // resolveTrustedString behaves like resolveString but also reports whether the
 // value came from a command line flag rather than from the suite file, an
 // environment variable or a .env file.
+//
+// An empty environment variable counts as unset. The GitHub Action always sets
+// DRIFTGATE_BASE_URL, empty when the base-url input is not given, and an empty
+// value must not wipe out the base_url in the suite file.
 func resolveTrustedString(name, yamlValue, flagValue string, flagSet bool) (string, bool, bool) {
 	if flagSet {
 		return flagValue, true, true
 	}
-	if envValue, ok := os.LookupEnv("DRIFTGATE_" + name); ok {
+	if envValue := os.Getenv("DRIFTGATE_" + name); envValue != "" {
 		return envValue, true, false
 	}
 	return yamlValue, false, false
