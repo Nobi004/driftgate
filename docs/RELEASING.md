@@ -14,7 +14,7 @@ It creates no draft.
 
 1. Finish the open items in the [release checklist](RELEASE_CHECKLIST.md).
 2. Make sure `docs/releases/vX.Y-release-notes.md` exists and is up to date. The
-   draft copies it.
+   draft copies it. Update `CHANGELOG.md` and the versions in `SECURITY.md` too.
 3. Tag the commit on `main` and push the tag:
 
    ```bash
@@ -25,10 +25,12 @@ It creates no draft.
 4. Check the draft's files and notes, then publish it.
 
 A tag must be `vX.Y.Z` or `vX.Y.Z-rc.N`. The workflow stops before building if the
-name is wrong or the release notes are missing. In that case, delete the tag and
-push a correct one. A tag that ends in `-rc.N` becomes a prerelease.
+name is wrong or the release notes are missing. Version tags cannot be moved or
+deleted, so leave that tag and push a new one with a correct name or the next
+number. A tag that ends in `-rc.N` becomes a prerelease.
 
-Never move a tag that has been published. Use the next number instead.
+A published release cannot be changed either. Check the draft carefully; to correct
+a published release, make a new version.
 
 ## If one target fails
 

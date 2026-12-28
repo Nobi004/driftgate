@@ -37,14 +37,14 @@ try {
   $env:CGO_ENABLED = '0'
   $flags = "-X github.com/nobi004/driftgate/cmd.version=$Version -X github.com/nobi004/driftgate/cmd.commit=$Commit -X github.com/nobi004/driftgate/cmd.date=$date"
   Invoke-Checked { go build -buildvcs=false -trimpath -ldflags $flags -o (Join-Path $stage $binaryName) . }
-  Copy-Item -LiteralPath LICENSE -Destination $stage
+  Copy-Item -LiteralPath LICENSE, THIRD_PARTY_NOTICES.txt -Destination $stage
   if ($targetOS -eq 'windows') {
     $archive = Join-Path $dir "$name.zip"
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $archive
     Expand-Archive -LiteralPath $archive -DestinationPath $extract
   } else {
     $archive = Join-Path $dir "$name.tar.gz"
-    Invoke-Checked { tar -czf $archive -C $stage $binaryName LICENSE }
+    Invoke-Checked { tar -czf $archive -C $stage $binaryName LICENSE THIRD_PARTY_NOTICES.txt }
     Invoke-Checked { tar -xzf $archive -C $extract }
   }
   $env:DRIFTGATE_TEST_BINARY = Join-Path $extract $binaryName

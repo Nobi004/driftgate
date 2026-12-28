@@ -21,7 +21,7 @@ This project is not related to the AI governance product at driftgate.ai.
 | v0.3.0-rc.1 | Prerelease |
 | v0.4.0 | In preparation; this README describes it |
 
-See the [v0.4.0 release notes](docs/releases/v0.4-release-notes.md) for what changes.
+See the [v0.4.0 release notes](docs/releases/v0.4-release-notes.md) for what changes, and the [changelog](CHANGELOG.md) for all versions.
 
 Implemented now:
 
@@ -67,7 +67,7 @@ Not shipped yet:
 
 Download a versioned archive from [GitHub Releases](https://github.com/Nobi004/driftgate/releases). The latest release is **v0.2.0**, with archives for Linux and macOS (amd64 and arm64) and Windows (amd64). This README describes v0.4.0, which is not released yet, so [build from source](#build-from-source) to follow it.
 
-Archives contain `driftgate` (`driftgate.exe` on Windows) and `LICENSE`; no Go runtime is required. Download the matching `SHA256SUMS` from the same release. On Linux, use `sha256sum --ignore-missing -c SHA256SUMS`; on macOS compare `shasum -a 256 ARCHIVE` with its entry; on Windows compare `Get-FileHash ARCHIVE -Algorithm SHA256` with its entry. Stop if they differ. Checksums detect corruption; obtain both files from the trusted release page.
+Archives contain `driftgate` (`driftgate.exe` on Windows), `LICENSE` and `THIRD_PARTY_NOTICES.txt`; no Go runtime is required. Download the matching `SHA256SUMS` from the same release. On Linux, use `sha256sum --ignore-missing -c SHA256SUMS`; on macOS compare `shasum -a 256 ARCHIVE` with its entry; on Windows compare `Get-FileHash ARCHIVE -Algorithm SHA256` with its entry. Stop if they differ. Checksums detect corruption; obtain both files from the trusted release page.
 
 Extract into a new directory, run `driftgate version`, then `driftgate demo`. Add that directory to PATH or invoke the executable by its full path. For CI, use the [pinned release quickstart](docs/CI_QUICKSTART.md).
 
@@ -805,8 +805,8 @@ see the [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## License
 
-MIT License. See [LICENSE](LICENSE) for details.
+MIT License. See [LICENSE](LICENSE) for details. The licenses of the included projects are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 
 ## Support
 
-Use [GitHub Issues](https://github.com/nobi004/driftgate/issues) for bugs and feature requests. Do not paste API keys, `.env` files, private prompts, or confidential model outputs into public issues.
+Use [GitHub Issues](https://github.com/nobi004/driftgate/issues) for bugs and feature requests. Do not paste API keys, `.env` files, private prompts, or confidential model outputs into public issues. Report security problems privately, as the [security policy](SECURITY.md) explains.
