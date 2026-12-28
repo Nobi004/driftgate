@@ -9,8 +9,8 @@ open. Tick a box only for the exact candidate commit, and record the proof in a
 new evidence file. Earlier records: [v0.4.0-rc.1](releases/v0.4-evidence.md),
 [v0.3.0](releases/v0.3-evidence.md), [v0.2.0](releases/v0.2-evidence.md).
 
-Name the tag `vX.Y.Z` or `vX.Y.Z-rc.N`, for example `v0.4.0-rc.2`. The release
-build refuses any other form.
+To build a candidate, or to run one failed target again, see
+[Releasing](RELEASING.md).
 
 ## Local Engineering Gate
 

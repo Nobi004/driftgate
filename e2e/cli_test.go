@@ -86,6 +86,9 @@ func run(t *testing.T, dir string, want int, args ...string) []byte {
 func put(t *testing.T, dir, name, value string) string {
 	t.Helper()
 	p := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(p, []byte(value), 0600); err != nil {
 		t.Fatal(err)
 	}

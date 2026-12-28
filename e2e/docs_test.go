@@ -156,7 +156,7 @@ func TestWorkflowsInDocsPinARelease(t *testing.T) {
 func TestLinksInDocsExist(t *testing.T) {
 	link := regexp.MustCompile(`\]\(([^)#\s]+)(?:#[^)]*)?\)`)
 	comment := regexp.MustCompile(`(?s)<!--.*?-->`)
-	for _, doc := range append([]string{"docs/RELEASE_CHECKLIST.md", "docs/releases/v0.4-release-notes.md"}, currentDocs...) {
+	for _, doc := range append([]string{"docs/RELEASE_CHECKLIST.md", "docs/RELEASING.md", "docs/releases/v0.4-release-notes.md"}, currentDocs...) {
 		text := comment.ReplaceAllString(string(read(t, "..", doc)), "")
 		for _, match := range link.FindAllStringSubmatch(text, -1) {
 			if strings.Contains(match[1], "://") {

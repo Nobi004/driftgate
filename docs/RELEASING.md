@@ -1,0 +1,52 @@
+# Releasing
+
+The [Release Candidate workflow](../.github/workflows/release-build.yml) builds and
+tests the program on five targets, then creates a **draft** release. Nobody but
+the maintainers can see it until someone publishes it by hand.
+
+## Rehearse
+
+In GitHub, open **Actions > Release Candidate > Run workflow** and choose `main`.
+This builds all five targets and assembles the release files as `v0.0.0-preview`.
+It creates no draft.
+
+## Release
+
+1. Finish the open items in the [release checklist](RELEASE_CHECKLIST.md).
+2. Make sure `docs/releases/vX.Y-release-notes.md` exists and is up to date. The
+   draft copies it.
+3. Tag the commit on `main` and push the tag:
+
+   ```bash
+   git tag v0.4.0-rc.2
+   git push origin v0.4.0-rc.2
+   ```
+
+4. Check the draft's files and notes, then publish it.
+
+A tag must be `vX.Y.Z` or `vX.Y.Z-rc.N`. The workflow stops before building if the
+name is wrong or the release notes are missing. In that case, delete the tag and
+push a correct one. A tag that ends in `-rc.N` becomes a prerelease.
+
+Never move a tag that has been published. Use the next number instead.
+
+## If one target fails
+
+Hosted Mac runners are sometimes unavailable, and GitHub then cancels the job.
+Run only that target again. The others keep their results, and the jobs that
+depend on it run afterwards.
+
+- In GitHub: when the run has finished, open it, point at the job and choose the
+  re-run icon.
+- With the GitHub CLI:
+
+  ```bash
+  gh run view RUN_ID --json jobs --jq '.jobs[] | "\(.databaseId) \(.name)"'
+  gh run rerun --job JOB_ID
+  ```
+
+GitHub allows this for 30 days after the first run. It always uses the commit that
+was tagged, so a code fix needs a new tag.
+
+If the `draft` job says that a release already exists, look at that draft. Delete
+it if you no longer need it, then run the `draft` job again.
