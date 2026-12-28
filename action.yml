@@ -24,6 +24,13 @@ inputs:
     description: Directory the run artifact and reports are written to.
     required: false
     default: artifacts
+  artifact-name:
+    description: >-
+      Name of the uploaded reports. Give each gate its own name when a workflow
+      runs more than one, for example in a matrix. Each name also gets its own
+      pull request comment.
+    required: false
+    default: driftgate-reports
   tag:
     description: Only run tests carrying this tag.
     required: false
@@ -116,9 +123,12 @@ runs:
 
     - name: Upload reports
       if: always()
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: driftgate-reports
+        name: ${{ inputs.artifact-name }}
+        # A rerun replaces its own reports. In a first run, two gates with the
+        # same name fail here instead of losing one report.
+        overwrite: ${{ github.run_attempt > 1 }}
         path: ${{ inputs.artifact-dir }}
         if-no-files-found: warn
         retention-days: 7
@@ -128,16 +138,20 @@ runs:
       # A pull request from a fork does not get a token that can write
       # comments by default. A failed comment must not fail the gate job.
       continue-on-error: true
-      uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       env:
         DRIFTGATE_ARTIFACT_DIR: ${{ inputs.artifact-dir }}
+        DRIFTGATE_ARTIFACT_NAME: ${{ inputs.artifact-name }}
       with:
         script: |
           const fs = require('fs');
           const dir = process.env.DRIFTGATE_ARTIFACT_DIR || 'artifacts';
           // The artifact directory is written by the gate step into its own
           // workspace, so the step needs it in its own environment.
-          let body = '## DriftGate\n\n';
+          // Only characters that cannot end the marker or add markup.
+          const name = (process.env.DRIFTGATE_ARTIFACT_NAME || 'driftgate-reports').replace(/[^\w. -]/g, '_');
+          const title = name === 'driftgate-reports' ? 'DriftGate' : `DriftGate: ${name}`;
+          let body = `## ${title}\n\n`;
           try {
             const comparison = JSON.parse(fs.readFileSync(`${dir}/comparison.json`, 'utf8'));
             body += `Comparison: **${comparison.status}**\n\n`;
@@ -163,7 +177,7 @@ runs:
           }
           const { owner, repo } = context.repo;
           const issue_number = context.issue.number;
-          const marker = '<!-- driftgate-report -->';
+          const marker = `<!-- driftgate-report: ${name} -->`;
           let previous = null;
           for (let page = 1; page <= 10 && !previous; page++) {
             const existing = await github.rest.issues.listComments({

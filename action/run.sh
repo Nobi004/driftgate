@@ -19,6 +19,10 @@ allowed_header_envs="${DRIFTGATE_ALLOWED_HEADER_ENVS:-}"
 # Settings come from the workflow, never from a .env file in the checkout.
 export DRIFTGATE_NO_ENV_FILE=1
 
+# The endpoint is passed as a flag. The variable is set even when the input is
+# empty, and v0.3.0 refuses an HTTP suite when it is.
+unset DRIFTGATE_BASE_URL
+
 mkdir -p "$artifact_dir"
 
 args=(
