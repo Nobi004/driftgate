@@ -44,6 +44,7 @@ func TestActionsArePinned(t *testing.T) {
 	node24 := map[string]int{
 		"actions/checkout": 5, "actions/setup-go": 6, "actions/github-script": 8,
 		"actions/upload-artifact": 6, "actions/download-artifact": 7,
+		"actions/attest": 4,
 	}
 	uses := regexp.MustCompile(`(?m)^\s*(?:- )?uses: (\S+)(.*)$`)
 	pin := regexp.MustCompile(`^([\w-]+/[\w-]+)@[0-9a-f]{40} # v(\d+)\.\d+\.\d+$`)

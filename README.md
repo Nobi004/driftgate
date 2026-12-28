@@ -69,6 +69,19 @@ Download a versioned archive from [GitHub Releases](https://github.com/Nobi004/d
 
 Archives contain `driftgate` (`driftgate.exe` on Windows), `LICENSE` and `THIRD_PARTY_NOTICES.txt`; no Go runtime is required. Download the matching `SHA256SUMS` from the same release. On Linux, use `sha256sum --ignore-missing -c SHA256SUMS`; on macOS compare `shasum -a 256 ARCHIVE` with its entry; on Windows compare `Get-FileHash ARCHIVE -Algorithm SHA256` with its entry. Stop if they differ. Checksums detect corruption; obtain both files from the trusted release page.
 
+From v0.4.0 on, GitHub also signs a record of where each archive was built. Check it
+with the [GitHub CLI](https://cli.github.com):
+
+```bash
+gh attestation verify ARCHIVE \
+  --repo Nobi004/driftgate \
+  --signer-workflow Nobi004/driftgate/.github/workflows/release-build.yml \
+  --source-ref refs/tags/v0.4.0
+```
+
+It must succeed before you run the program. Use the version you downloaded in the
+last line.
+
 Extract into a new directory, run `driftgate version`, then `driftgate demo`. Add that directory to PATH or invoke the executable by its full path. For CI, use the [pinned release quickstart](docs/CI_QUICKSTART.md).
 
 ### Build From Source
@@ -625,7 +638,7 @@ Driftgate is free and open source. Live tests run against your local model or yo
 
 ## GitHub Action
 
-The repository ships a first-party composite action at `action.yml`. It installs a pinned release, verifies the archive checksum against the release `SHA256SUMS`, runs the gate, uploads the reports, and comments the verdict on the pull request.
+The repository ships a first-party composite action at `action.yml`. It installs a pinned release, verifies the archive checksum and [where it was built](#release-archives), runs the gate, uploads the reports, and comments the verdict on the pull request.
 
 ```yaml
 name: DriftGate
@@ -658,6 +671,7 @@ This works once v0.4.0 is released; v0.2.0 does not contain the action. Pin both
 | Input | Default | Meaning |
 | --- | --- | --- |
 | `version` | — | Exact release to install, for example `v0.4.0`. Required. |
+| `verify-provenance` | `true` | Check the signed build record and stop if that is not possible. Needs the GitHub CLI, which GitHub's own runners have. |
 | `suite` | `.driftgate/suite.yaml` | Suite YAML to run. |
 | `baseline` | — | Accepted baseline JSON to compare against. Empty skips the comparison. |
 | `artifact-dir` | `artifacts` | Directory the run and comparison artifacts are written to. |
@@ -727,7 +741,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version: '1.26.4'
+          go-version: '1.26.12'
       - run: go install github.com/nobi004/driftgate@v0.4.0
       - run: driftgate validate .driftgate/suite.yaml
       - run: driftgate run .driftgate/suite.yaml --tag smoke --output artifacts/run.json --junit artifacts/junit.xml --compare .driftgate/baseline.json

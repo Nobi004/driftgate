@@ -8,7 +8,8 @@ the maintainers can see it until someone publishes it by hand.
 
 In GitHub, open **Actions > Release Candidate > Run workflow** and choose `main`.
 This builds all five targets and assembles the release files as `v0.0.0-preview`.
-It creates no draft.
+It creates no draft. It does sign public build records, but for a branch, so they are
+never accepted as a release.
 
 ## Release
 

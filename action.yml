@@ -12,6 +12,14 @@ inputs:
       The released DriftGate version to use, for example v0.4.0. Pin an exact
       release. Do not use a branch or a moving tag.
     required: true
+  verify-provenance:
+    description: >-
+      Check GitHub's signed record of where the release was built, and stop if
+      that is not possible. Needs the GitHub CLI, which GitHub's own runners
+      have. Set to false only for a release before v0.4.0 or a runner without
+      the GitHub CLI. The checksum is always checked.
+    required: false
+    default: "true"
   suite:
     description: Path to the suite YAML file.
     required: true
@@ -96,6 +104,8 @@ runs:
       shell: bash
       env:
         DRIFTGATE_VERSION: ${{ inputs.version }}
+        DRIFTGATE_VERIFY_PROVENANCE: ${{ inputs.verify-provenance }}
+        GH_TOKEN: ${{ github.token }}
       run: bash "${{ github.action_path }}/action/install.sh"
 
     - name: Validate suite offline

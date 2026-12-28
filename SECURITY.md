@@ -25,6 +25,12 @@ Until v1.0, only the newest release gets security fixes.
 v0.4.0 fixes security problems that earlier versions have. See its
 [release notes](docs/releases/v0.4-release-notes.md).
 
+## Check a download
+
+From v0.4.0 on, GitHub signs a record of where each archive was built. The GitHub
+Action checks it before it runs the program. To check it yourself, see
+[Release archives](README.md#release-archives).
+
 ## What counts
 
 For example:

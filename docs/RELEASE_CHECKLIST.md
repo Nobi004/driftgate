@@ -35,6 +35,8 @@ To build a candidate, or to run one failed target again, see
 - [ ] macOS arm64 binary built and smoke-tested.
 - [ ] Windows amd64 binary built and smoke-tested.
 - [ ] SHA-256 checksums generated.
+- [ ] Every archive has a build record that `action/verify.sh` accepts for the tag.
+- [ ] The **Known vulnerabilities** CI job passes.
 - [ ] `driftgate version` prints version, commit, and build date.
 - [ ] README install instructions match the release artifacts.
 - [ ] Every archive contains `LICENSE` and `THIRD_PARTY_NOTICES.txt`.

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Installs a pinned DriftGate release and verifies its checksum before use.
+# Installs a pinned DriftGate release. It verifies the checksum and the signed
+# build record before the program runs.
 #
 # The release archive and SHA256SUMS are fetched from the same GitHub release.
 # The script fails rather than continuing with an unverified binary.
 set -euo pipefail
 
 version="${DRIFTGATE_VERSION:?DRIFTGATE_VERSION is required}"
-repo="${DRIFTGATE_REPO:-nobi004/driftgate}"
+repo="${DRIFTGATE_REPO:-Nobi004/driftgate}"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
   echo "::error::DRIFTGATE_VERSION must be an exact release like v0.4.0, got '$version'" >&2
@@ -62,6 +64,14 @@ elif command -v shasum >/dev/null 2>&1; then
   fi
 else
   echo "::error::no sha256sum or shasum available to verify the download" >&2
+  exit 3
+fi
+
+# Only the exact value "false" turns this off, so a typing error keeps it on.
+if [[ "${DRIFTGATE_VERIFY_PROVENANCE:-true}" == "false" ]]; then
+  echo "::warning::The build record of DriftGate ${version} was not checked, because verify-provenance is false."
+elif ! bash "$script_dir/verify.sh" "$asset" "refs/tags/${version}"; then
+  echo "::error::could not verify where ${asset} was built, so it was not installed. This needs the GitHub CLI (gh) and a release from v0.4.0 on." >&2
   exit 3
 fi
 

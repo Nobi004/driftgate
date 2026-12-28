@@ -22,6 +22,9 @@ The main changes in each version. The release notes have the details.
 
 - A suite can no longer send a CI secret or a provider key to a host of its choice.
 - `.env` loading is limited to documented settings.
+- Every archive has a signed record of where it was built, and the Action checks it.
+- The program is built with Go 1.26.12, which fixes known problems in Go's network
+  code.
 
 **Added**
 
