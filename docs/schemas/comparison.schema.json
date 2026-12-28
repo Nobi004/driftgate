@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/nobi004/driftgate/docs/schemas/comparison.schema.json",
-  "title": "Driftgate comparison artifact",
+  "$id": "https://github.com/nobi004/baseplumb/docs/schemas/comparison.schema.json",
+  "title": "Baseplumb comparison artifact",
   "type": "object",
   "additionalProperties": false,
   "required": [

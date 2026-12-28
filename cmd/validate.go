@@ -3,13 +3,13 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/nobi004/driftgate/internal/config"
+	"github.com/nobi004/baseplumb/internal/config"
 	"github.com/spf13/cobra"
 )
 
 var validateCmd = &cobra.Command{
 	Use:   "validate [suite-file]",
-	Short: "Validate a driftgate suite without sending provider requests",
+	Short: "Validate a baseplumb suite without sending provider requests",
 	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		suiteFile := config.DefaultSuitePath
@@ -17,7 +17,12 @@ var validateCmd = &cobra.Command{
 			suiteFile = args[0]
 		}
 
-		loadEnvFileForCommand(cmd)
+		if err := checkRenamedFolder(suiteFile); err != nil {
+			return err
+		}
+		if err := loadEnvFileForCommand(cmd); err != nil {
+			return err
+		}
 
 		tagFilter, _ := cmd.Flags().GetString("tag")
 		resolved, err := config.ResolveSuite(suiteFile, resolveOptionsFromFlags(cmd, tagFilter, false))

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nobi004/driftgate/internal/result"
+	"github.com/nobi004/baseplumb/internal/result"
 )
 
 func WriteMarkdown(output io.Writer, run *result.RunArtifact) error {
@@ -16,7 +16,7 @@ func WriteMarkdown(output io.Writer, run *result.RunArtifact) error {
 		return err
 	}
 	w := &bytes.Buffer{}
-	fmt.Fprintf(w, "# DriftGate Run %s\n\n", run.RunID)
+	fmt.Fprintf(w, "# Baseplumb Run %s\n\n", run.RunID)
 	fmt.Fprintf(w, "- Suite: `%s`\n", run.SuiteID)
 	fmt.Fprintf(w, "- Verdict: `%s`\n", verdictText(run.Verdict.Passed))
 	fmt.Fprintf(w, "- Cases: %d passed, %d failed, %d errored, %d canceled\n", run.Summary.Passed, run.Summary.Failed, run.Summary.Errored, run.Summary.Canceled)

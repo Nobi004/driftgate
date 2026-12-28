@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nobi004/driftgate/internal/assertion"
-	baselinepkg "github.com/nobi004/driftgate/internal/baseline"
-	"github.com/nobi004/driftgate/internal/config"
-	"github.com/nobi004/driftgate/internal/report"
-	"github.com/nobi004/driftgate/internal/result"
+	"github.com/nobi004/baseplumb/internal/assertion"
+	baselinepkg "github.com/nobi004/baseplumb/internal/baseline"
+	"github.com/nobi004/baseplumb/internal/config"
+	"github.com/nobi004/baseplumb/internal/report"
+	"github.com/nobi004/baseplumb/internal/result"
 	"github.com/spf13/cobra"
 )
 
@@ -21,7 +21,7 @@ const demoLabel = "Recorded demo - no live model calls"
 
 var demoCmd = &cobra.Command{
 	Use:   "demo",
-	Short: "Run a recorded offline DriftGate demonstration",
+	Short: "Run a recorded offline Baseplumb demonstration",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := rejectDemoRuntimeFlags(cmd); err != nil {
@@ -229,7 +229,7 @@ func exportDemo(dir string, base, candidate *result.RunArtifact, comparison *bas
 
 func demoSummaryMarkdown(comparison *baselinepkg.ComparisonArtifact) string {
 	var b strings.Builder
-	b.WriteString("# DriftGate Recorded Demo\n\n")
+	b.WriteString("# Baseplumb Recorded Demo\n\n")
 	b.WriteString(demoLabel + "\n\n")
 	b.WriteString("| Code | Case | Message |\n")
 	b.WriteString("| --- | --- | --- |\n")

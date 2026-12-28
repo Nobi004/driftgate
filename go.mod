@@ -1,4 +1,4 @@
-module github.com/nobi004/driftgate
+module github.com/nobi004/baseplumb
 
 go 1.26.4
 

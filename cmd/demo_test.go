@@ -67,7 +67,7 @@ func TestDemoRejectsRuntimeFlags(t *testing.T) {
 }
 
 func demoTestCommand() *cobra.Command {
-	root := &cobra.Command{Use: "driftgate"}
+	root := &cobra.Command{Use: "baseplumb"}
 	root.PersistentFlags().String("provider", "", "")
 	root.PersistentFlags().String("model", "", "")
 	root.PersistentFlags().String("base-url", "", "")

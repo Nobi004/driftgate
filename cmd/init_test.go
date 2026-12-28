@@ -11,10 +11,10 @@ import (
 
 func TestInitRefusesExistingSuiteWithoutForce(t *testing.T) {
 	t.Chdir(t.TempDir())
-	if err := os.MkdirAll(".driftgate", 0755); err != nil {
-		t.Fatalf("create .driftgate: %v", err)
+	if err := os.MkdirAll(".baseplumb", 0755); err != nil {
+		t.Fatalf("create .baseplumb: %v", err)
 	}
-	path := filepath.Join(".driftgate", "suite.yaml")
+	path := filepath.Join(".baseplumb", "suite.yaml")
 	original := []byte("original: true\n")
 	if err := os.WriteFile(path, original, 0644); err != nil {
 		t.Fatalf("write original suite: %v", err)
@@ -37,10 +37,10 @@ func TestInitRefusesExistingSuiteWithoutForce(t *testing.T) {
 
 func TestInitForceOverwritesExistingSuite(t *testing.T) {
 	t.Chdir(t.TempDir())
-	if err := os.MkdirAll(".driftgate", 0755); err != nil {
-		t.Fatalf("create .driftgate: %v", err)
+	if err := os.MkdirAll(".baseplumb", 0755); err != nil {
+		t.Fatalf("create .baseplumb: %v", err)
 	}
-	path := filepath.Join(".driftgate", "suite.yaml")
+	path := filepath.Join(".baseplumb", "suite.yaml")
 	if err := os.WriteFile(path, []byte("original: true\n"), 0644); err != nil {
 		t.Fatalf("write original suite: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestInitForceOverwritesExistingSuite(t *testing.T) {
 }
 
 func initTestCommand(providerName, model string) *cobra.Command {
-	root := &cobra.Command{Use: "driftgate"}
+	root := &cobra.Command{Use: "baseplumb"}
 	root.PersistentFlags().String("provider", providerName, "")
 	root.PersistentFlags().String("model", model, "")
 	child := &cobra.Command{Use: "init"}
@@ -89,7 +89,7 @@ func TestInitRejectsModelForHTTPProvider(t *testing.T) {
 		t.Fatalf("error should mention the model flag, got %q", err.Error())
 	}
 
-	if _, statErr := os.Stat(filepath.Join(".driftgate", "suite.yaml")); statErr == nil {
+	if _, statErr := os.Stat(filepath.Join(".baseplumb", "suite.yaml")); statErr == nil {
 		t.Fatal("init wrote a suite despite rejecting the model flag")
 	}
 }

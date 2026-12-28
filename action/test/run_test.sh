@@ -4,7 +4,7 @@
 # run.sh is the entry point every CI consumer uses to run the gate. It carries
 # the gate's exit code, the verdict mapping, and the secret handling, none of
 # which the Go test suite can reach. These tests drive the script with a stub
-# `driftgate` on PATH so each branch is exercised deterministically.
+# `baseplumb` on PATH so each branch is exercised deterministically.
 #
 # Run from the repository root:
 #   bash action/test/run_test.sh
@@ -30,7 +30,7 @@ pass() {
   passed=$((passed + 1))
 }
 
-# Runs run.sh with a stub driftgate that exits with $1.
+# Runs run.sh with a stub baseplumb that exits with $1.
 # Usage: run_with_stub <stub_exit_code> [env assignments...]
 run_with_stub() {
   local stub_code="$1"
@@ -39,19 +39,19 @@ run_with_stub() {
   local case_dir="$work_dir/case-$RANDOM-$RANDOM"
   mkdir -p "$case_dir/bin" "$case_dir/out"
 
-  cat > "$case_dir/bin/driftgate" <<STUB
+  cat > "$case_dir/bin/baseplumb" <<STUB
 #!/usr/bin/env bash
-echo "driftgate invoked: \$*"
+echo "baseplumb invoked: \$*"
 exit ${stub_code}
 STUB
-  chmod +x "$case_dir/bin/driftgate"
+  chmod +x "$case_dir/bin/baseplumb"
 
   ( cd "$case_dir" \
     && export PATH="$case_dir/bin:$PATH" \
        GITHUB_OUTPUT="$case_dir/out/github_output" \
        GITHUB_ENV="$case_dir/out/github_env" \
-       DRIFTGATE_SUITE="suite.yaml" \
-       DRIFTGATE_ARTIFACT_DIR="artifacts" \
+       BASEPLUMB_SUITE="suite.yaml" \
+       BASEPLUMB_ARTIFACT_DIR="artifacts" \
     && for assignment in "$@"; do export "$assignment"; done \
     && bash "$run_script" > "$case_dir/stdout" 2> "$case_dir/stderr" )
   echo $? > "$case_dir/exit_code"
@@ -146,9 +146,9 @@ test_comparison_artifact_only_with_baseline() {
   ( cd "$case_dir" \
     && PATH="$case_dir/bin:$PATH" \
        GITHUB_OUTPUT="$case_dir/out/github_output" \
-       DRIFTGATE_SUITE="suite.yaml" \
-       DRIFTGATE_ARTIFACT_DIR="artifacts" \
-       DRIFTGATE_BASELINE="baseline.json" \
+       BASEPLUMB_SUITE="suite.yaml" \
+       BASEPLUMB_ARTIFACT_DIR="artifacts" \
+       BASEPLUMB_BASELINE="baseline.json" \
        bash "$run_script" > /dev/null 2>&1 )
 
   if [[ "$(output_value "$case_dir" comparison-artifact)" != "artifacts/comparison.json" ]]; then
@@ -159,7 +159,7 @@ test_comparison_artifact_only_with_baseline() {
 
 test_missing_baseline_is_refused() {
   local name="a missing baseline is refused with exit 2"
-  local dir; dir="$(run_with_stub 0 DRIFTGATE_BASELINE="does-not-exist.json")"
+  local dir; dir="$(run_with_stub 0 BASEPLUMB_BASELINE="does-not-exist.json")"
   local code; code="$(cat "$dir/exit_code")"
 
   if [[ "$code" != "2" ]]; then fail "$name (exit $code)"; return; fi
@@ -174,7 +174,7 @@ test_suite_and_artifact_flags_are_passed() {
   local name="the suite and report flags reach the CLI"
   local dir; dir="$(run_with_stub 0)"
 
-  local invoked; invoked="$(grep '^driftgate invoked:' "$dir/stdout")"
+  local invoked; invoked="$(grep '^baseplumb invoked:' "$dir/stdout")"
   for expected in "run suite.yaml" "--output artifacts/run.json" "--markdown artifacts/run.md" "--junit artifacts/junit.xml"; do
     if [[ "$invoked" != *"$expected"* ]]; then fail "$name (missing '$expected' in: $invoked)"; return; fi
   done
@@ -183,8 +183,8 @@ test_suite_and_artifact_flags_are_passed() {
 
 test_tag_is_passed() {
   local name="the tag filter reaches the CLI"
-  local dir; dir="$(run_with_stub 0 DRIFTGATE_TAG="smoke")"
-  local invoked; invoked="$(grep '^driftgate invoked:' "$dir/stdout")"
+  local dir; dir="$(run_with_stub 0 BASEPLUMB_TAG="smoke")"
+  local invoked; invoked="$(grep '^baseplumb invoked:' "$dir/stdout")"
 
   if [[ "$invoked" != *"--tag smoke"* ]]; then fail "$name (got: $invoked)"; return; fi
   pass "$name"
@@ -192,8 +192,8 @@ test_tag_is_passed() {
 
 test_extra_args_are_passed() {
   local name="extra arguments reach the CLI"
-  local dir; dir="$(run_with_stub 0 DRIFTGATE_EXTRA_ARGS="--timeout 45s --repeat 2")"
-  local invoked; invoked="$(grep '^driftgate invoked:' "$dir/stdout")"
+  local dir; dir="$(run_with_stub 0 BASEPLUMB_EXTRA_ARGS="--timeout 45s --repeat 2")"
+  local invoked; invoked="$(grep '^baseplumb invoked:' "$dir/stdout")"
 
   if [[ "$invoked" != *"--timeout 45s"* ]]; then fail "$name (got: $invoked)"; return; fi
   if [[ "$invoked" != *"--repeat 2"* ]]; then fail "$name (got: $invoked)"; return; fi
@@ -205,12 +205,12 @@ test_extra_args_do_not_expand_globs() {
   local case_dir="$work_dir/glob-case"
   mkdir -p "$case_dir/bin" "$case_dir/out"
 
-  cat > "$case_dir/bin/driftgate" <<'STUB'
+  cat > "$case_dir/bin/baseplumb" <<'STUB'
 #!/usr/bin/env bash
-echo "driftgate invoked: $*"
+echo "baseplumb invoked: $*"
 exit 0
 STUB
-  chmod +x "$case_dir/bin/driftgate"
+  chmod +x "$case_dir/bin/baseplumb"
 
   # A file that a glob would match. An unquoted expansion would replace the
   # argument with the matching file names.
@@ -219,12 +219,12 @@ STUB
   ( cd "$case_dir" \
     && PATH="$case_dir/bin:$PATH" \
        GITHUB_OUTPUT="$case_dir/out/github_output" \
-       DRIFTGATE_SUITE="suite.yaml" \
-       DRIFTGATE_ARTIFACT_DIR="artifacts" \
-       DRIFTGATE_EXTRA_ARGS="--allow-header-env *.txt" \
+       BASEPLUMB_SUITE="suite.yaml" \
+       BASEPLUMB_ARTIFACT_DIR="artifacts" \
+       BASEPLUMB_EXTRA_ARGS="--allow-header-env *.txt" \
        bash "$run_script" > "$case_dir/stdout" 2>&1 )
 
-  local invoked; invoked="$(grep '^driftgate invoked:' "$case_dir/stdout")"
+  local invoked; invoked="$(grep '^baseplumb invoked:' "$case_dir/stdout")"
   if [[ "$invoked" != *"--allow-header-env *.txt"* ]]; then
     fail "$name (the glob was expanded: $invoked)"; return
   fi
@@ -233,8 +233,8 @@ STUB
 
 test_base_url_is_passed_to_the_cli() {
   local name="the base url reaches the CLI"
-  local dir; dir="$(run_with_stub 0 DRIFTGATE_BASE_URL="https://gateway.internal.example.com")"
-  local invoked; invoked="$(grep '^driftgate invoked:' "$dir/stdout")"
+  local dir; dir="$(run_with_stub 0 BASEPLUMB_BASE_URL="https://gateway.internal.example.com")"
+  local invoked; invoked="$(grep '^baseplumb invoked:' "$dir/stdout")"
 
   if [[ "$invoked" != *"--base-url https://gateway.internal.example.com"* ]]; then
     fail "$name (got: $invoked)"; return
@@ -244,8 +244,8 @@ test_base_url_is_passed_to_the_cli() {
 
 test_allowed_header_envs_are_passed_to_the_cli() {
   local name="the allowed header variables reach the CLI"
-  local dir; dir="$(run_with_stub 0 DRIFTGATE_ALLOWED_HEADER_ENVS="APP_TOKEN OTHER_TOKEN")"
-  local invoked; invoked="$(grep '^driftgate invoked:' "$dir/stdout")"
+  local dir; dir="$(run_with_stub 0 BASEPLUMB_ALLOWED_HEADER_ENVS="APP_TOKEN OTHER_TOKEN")"
+  local invoked; invoked="$(grep '^baseplumb invoked:' "$dir/stdout")"
 
   if [[ "$invoked" != *"--allow-header-env APP_TOKEN"* ]]; then
     fail "$name (missing APP_TOKEN: $invoked)"; return
@@ -263,7 +263,7 @@ test_base_url_is_passed_to_the_cli
 test_allowed_header_envs_are_passed_to_the_cli
 test_missing_provider_key_env_is_refused() {
   local name="a named but unset provider key variable is refused"
-  local dir; dir="$(run_with_stub 0 DRIFTGATE_PROVIDER_KEY_ENV="QA_ABSENT_KEY")"
+  local dir; dir="$(run_with_stub 0 BASEPLUMB_PROVIDER_KEY_ENV="QA_ABSENT_KEY")"
   local code; code="$(cat "$dir/exit_code")"
 
   if [[ "$code" != "2" ]]; then fail "$name (exit $code)"; return; fi
@@ -277,19 +277,19 @@ test_provider_key_env_is_exported() {
   local case_dir="$work_dir/secret-case"
   mkdir -p "$case_dir/bin" "$case_dir/out"
 
-  cat > "$case_dir/bin/driftgate" <<'STUB'
+  cat > "$case_dir/bin/baseplumb" <<'STUB'
 #!/usr/bin/env bash
 echo "QA_TEST_SECRET=[${QA_TEST_SECRET:-unset}]"
 exit 0
 STUB
-  chmod +x "$case_dir/bin/driftgate"
+  chmod +x "$case_dir/bin/baseplumb"
 
   ( cd "$case_dir" \
     && PATH="$case_dir/bin:$PATH" \
        GITHUB_OUTPUT="$case_dir/out/github_output" \
-       DRIFTGATE_SUITE="suite.yaml" \
-       DRIFTGATE_ARTIFACT_DIR="artifacts" \
-       DRIFTGATE_PROVIDER_KEY_ENV="QA_TEST_SECRET" \
+       BASEPLUMB_SUITE="suite.yaml" \
+       BASEPLUMB_ARTIFACT_DIR="artifacts" \
+       BASEPLUMB_PROVIDER_KEY_ENV="QA_TEST_SECRET" \
        QA_TEST_SECRET="s3cret-value" \
        bash "$run_script" > "$case_dir/stdout" 2>&1 )
 
@@ -300,27 +300,27 @@ STUB
 }
 
 test_api_key_input_is_exported_to_default_variable() {
-  local name="an inline api key is exported as DRIFTGATE_API_KEY"
+  local name="an inline api key is exported as BASEPLUMB_API_KEY"
   local case_dir="$work_dir/apikey-case"
   mkdir -p "$case_dir/bin" "$case_dir/out"
 
-  cat > "$case_dir/bin/driftgate" <<'STUB'
+  cat > "$case_dir/bin/baseplumb" <<'STUB'
 #!/usr/bin/env bash
-echo "DRIFTGATE_API_KEY=[${DRIFTGATE_API_KEY:-unset}]"
+echo "BASEPLUMB_API_KEY=[${BASEPLUMB_API_KEY:-unset}]"
 exit 0
 STUB
-  chmod +x "$case_dir/bin/driftgate"
+  chmod +x "$case_dir/bin/baseplumb"
 
   ( cd "$case_dir" \
     && PATH="$case_dir/bin:$PATH" \
        GITHUB_OUTPUT="$case_dir/out/github_output" \
-       DRIFTGATE_SUITE="suite.yaml" \
-       DRIFTGATE_ARTIFACT_DIR="artifacts" \
-       DRIFTGATE_API_KEY="inline-value" \
+       BASEPLUMB_SUITE="suite.yaml" \
+       BASEPLUMB_ARTIFACT_DIR="artifacts" \
+       BASEPLUMB_API_KEY="inline-value" \
        bash "$run_script" > "$case_dir/stdout" 2>&1 )
 
-  if ! grep -q "DRIFTGATE_API_KEY=\[inline-value\]" "$case_dir/stdout"; then
-    fail "$name (key not exported as DRIFTGATE_API_KEY)"; return
+  if ! grep -q "BASEPLUMB_API_KEY=\[inline-value\]" "$case_dir/stdout"; then
+    fail "$name (key not exported as BASEPLUMB_API_KEY)"; return
   fi
   pass "$name"
 }
@@ -330,21 +330,21 @@ test_no_key_inputs_leaves_no_key_exported() {
   local case_dir="$work_dir/nokey-case"
   mkdir -p "$case_dir/bin" "$case_dir/out"
 
-  cat > "$case_dir/bin/driftgate" <<'STUB'
+  cat > "$case_dir/bin/baseplumb" <<'STUB'
 #!/usr/bin/env bash
-echo "DRIFTGATE_API_KEY=[${DRIFTGATE_API_KEY:-unset}]"
+echo "BASEPLUMB_API_KEY=[${BASEPLUMB_API_KEY:-unset}]"
 exit 0
 STUB
-  chmod +x "$case_dir/bin/driftgate"
+  chmod +x "$case_dir/bin/baseplumb"
 
   ( cd "$case_dir" \
     && PATH="$case_dir/bin:$PATH" \
        GITHUB_OUTPUT="$case_dir/out/github_output" \
-       DRIFTGATE_SUITE="suite.yaml" \
-       DRIFTGATE_ARTIFACT_DIR="artifacts" \
-       env -u DRIFTGATE_API_KEY bash "$run_script" > "$case_dir/stdout" 2>&1 )
+       BASEPLUMB_SUITE="suite.yaml" \
+       BASEPLUMB_ARTIFACT_DIR="artifacts" \
+       env -u BASEPLUMB_API_KEY bash "$run_script" > "$case_dir/stdout" 2>&1 )
 
-  if ! grep -q "DRIFTGATE_API_KEY=\[unset\]" "$case_dir/stdout"; then
+  if ! grep -q "BASEPLUMB_API_KEY=\[unset\]" "$case_dir/stdout"; then
     fail "$name (a credential was exported without a key input)"; return
   fi
   pass "$name"
@@ -355,21 +355,21 @@ test_env_file_is_turned_off() {
   local case_dir="$work_dir/envfile-case"
   mkdir -p "$case_dir/bin" "$case_dir/out"
 
-  cat > "$case_dir/bin/driftgate" <<'STUB'
+  cat > "$case_dir/bin/baseplumb" <<'STUB'
 #!/usr/bin/env bash
-echo "DRIFTGATE_NO_ENV_FILE=[${DRIFTGATE_NO_ENV_FILE:-unset}]"
+echo "BASEPLUMB_NO_ENV_FILE=[${BASEPLUMB_NO_ENV_FILE:-unset}]"
 exit 0
 STUB
-  chmod +x "$case_dir/bin/driftgate"
+  chmod +x "$case_dir/bin/baseplumb"
 
   ( cd "$case_dir" \
     && PATH="$case_dir/bin:$PATH" \
        GITHUB_OUTPUT="$case_dir/out/github_output" \
-       DRIFTGATE_SUITE="suite.yaml" \
-       DRIFTGATE_ARTIFACT_DIR="artifacts" \
+       BASEPLUMB_SUITE="suite.yaml" \
+       BASEPLUMB_ARTIFACT_DIR="artifacts" \
        bash "$run_script" > "$case_dir/stdout" 2>&1 )
 
-  if ! grep -q "DRIFTGATE_NO_ENV_FILE=\[1\]" "$case_dir/stdout"; then
+  if ! grep -q "BASEPLUMB_NO_ENV_FILE=\[1\]" "$case_dir/stdout"; then
     fail "$name ($(cat "$case_dir/stdout"))"; return
   fi
   pass "$name"

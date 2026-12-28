@@ -1,5 +1,7 @@
 # Migrating to Driftgate v0.2
 
+> This guide covers v0.2, which used the DriftGate name. The product is now Baseplumb; see [moving to v0.4.0](MIGRATION_V0.4.md).
+
 Driftgate v0.2 keeps old `contains` suites working through a legacy adapter, but new suites should use the explicit v1 shape.
 
 ## Recommended Suite Shape

@@ -1,4 +1,5 @@
 .env
+.baseplumb/
 .driftgate/
 *.exe
 VIDEO_SCRIPT.md
