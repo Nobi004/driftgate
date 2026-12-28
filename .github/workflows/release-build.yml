@@ -1,5 +1,7 @@
 name: Release Candidate
 
+# To release, push a tag named vX.Y.Z or vX.Y.Z-rc.N. A manual run on a branch is a
+# rehearsal: it does everything except create the draft. See docs/RELEASING.md.
 on:
   workflow_dispatch:
   push:
@@ -9,7 +11,24 @@ permissions:
   contents: read
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.tag.outputs.version || 'v0.0.0-preview' }}
+      notes: ${{ steps.tag.outputs.notes }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - name: Check the tag before building
+        id: tag
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: ./scripts/check-release-tag.ps1 -Tag $env:RELEASE_TAG
+
   verify:
+    needs: check
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
@@ -35,18 +54,18 @@ jobs:
       - name: Build and test extracted native archive
         shell: pwsh
         env:
-          RELEASE_REF: ${{ github.ref_name }}
+          RELEASE_VERSION: ${{ needs.check.outputs.version }}
           RELEASE_SHA: ${{ github.sha }}
           EXPECTED_OS: ${{ matrix.os }}
           EXPECTED_ARCH: ${{ matrix.arch }}
         run: |
           if ((go env GOHOSTOS) -ne $env:EXPECTED_OS -or (go env GOHOSTARCH) -ne $env:EXPECTED_ARCH) { throw 'Runner target mismatch' }
-          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:RELEASE_REF } else { 'v0.2.0-preview' }
-          ./scripts/package-release.ps1 -Version $version -Commit $env:RELEASE_SHA -OutputDir dist
+          ./scripts/package-release.ps1 -Version $env:RELEASE_VERSION -Commit $env:RELEASE_SHA -OutputDir dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: package-${{ matrix.os }}-${{ matrix.arch }}
           if-no-files-found: error
+          overwrite: true # A second try of this target replaces its package.
           path: |
             dist/**/*.zip
             dist/**/*.tar.gz
@@ -57,16 +76,15 @@ jobs:
         if: failure()
         with:
           name: failure-${{ matrix.os }}-${{ matrix.arch }}
+          overwrite: true
           path: |
             .release-check/**/*.json
             .release-check/**/*.md
 
-  draft:
-    needs: verify
-    if: startsWith(github.ref, 'refs/tags/v')
+  assemble:
+    needs: [check, verify]
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -76,39 +94,34 @@ jobs:
       - name: Assemble verified assets
         shell: pwsh
         env:
+          RELEASE_VERSION: ${{ needs.check.outputs.version }}
           RELEASE_SHA: ${{ github.sha }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          New-Item -ItemType Directory release | Out-Null
-          $evidence = @(Get-ChildItem packages -Recurse -Filter 'evidence-*.json')
-          if ($evidence.Count -ne 5) { throw 'Expected five verified targets' }
-          $names = @{}
-          $checksums = @()
-          foreach ($file in $evidence) {
-            $record = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json
-            if ($record.commit -ne $env:RELEASE_SHA -or $record.version -ne $env:RELEASE_TAG -or $record.native_e2e -ne 'passed') { throw 'Evidence mismatch' }
-            if ($names.ContainsKey($record.archive)) { throw 'Duplicate archive' }
-            $names[$record.archive] = $true
-            $archives = @(Get-ChildItem packages -Recurse -File | Where-Object Name -eq $record.archive)
-            if ($archives.Count -ne 1) { throw 'Missing or duplicate archive' }
-            if ((Get-FileHash -LiteralPath $archives[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant() -ne $record.sha256) { throw 'Checksum mismatch' }
-            Copy-Item -LiteralPath $archives[0].FullName -Destination release
-            Copy-Item -LiteralPath $file.FullName -Destination release
-            $checksums += "$($record.sha256)  $($record.archive)"
-          }
-          $checksums | Sort-Object | Set-Content release/SHA256SUMS -Encoding ascii
+        run: ./scripts/assemble-release.ps1 -PackageDir packages -OutputDir release -Version $env:RELEASE_VERSION -Commit $env:RELEASE_SHA
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+          overwrite: true
+
+  draft:
+    needs: [check, assemble]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release
+          path: release
       - name: Create draft only
         shell: pwsh
         env:
           # GITHUB_* is a reserved prefix; the runner does not expose it to steps.
           RELEASE_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          # Pick the release notes that match the tag being published.
-          # `env:` entries are environment variables, so they must be read through
-          # $env:. A bare $RELEASE_TAG is always $null here and the regex throws.
-          if ($env:RELEASE_TAG -notmatch '^v?(\d+)\.(\d+)') { throw "Cannot parse a version from tag '$env:RELEASE_TAG'" }
-          $notes = "docs/releases/v$($Matches[1]).$($Matches[2])-release-notes.md"
-          # Create the draft through the REST API rather than the gh CLI, so the
-          # step does not depend on gh being on PATH under pwsh.
-          ./scripts/create-draft-release.ps1 -Tag "$env:RELEASE_TAG" -NotesFile "$notes" -AssetDir release -Token $env:RELEASE_TOKEN
+          RELEASE_NOTES: ${{ needs.check.outputs.notes }}
+        run: ./scripts/create-draft-release.ps1 -Tag $env:RELEASE_TAG -NotesFile $env:RELEASE_NOTES -AssetDir release -Token $env:RELEASE_TOKEN
