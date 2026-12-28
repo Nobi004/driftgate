@@ -11,7 +11,9 @@ http:
   url: https://staging.example.com/api/ai/reply
   headers:
     Authorization:
-      env: APP_TEST_TOKEN
+      # A suite may read only variables that start with DRIFTGATE_. For another
+      # name, pass --allow-header-env NAME to validate and run.
+      env: DRIFTGATE_APP_TOKEN
       prefix: "Bearer "
   body:
     prompt: "{{.Prompt}}"
@@ -51,7 +53,7 @@ tests:
 #     url: https://staging.example.com/api/ai/reply
 #     headers:
 #       Authorization:
-#         env: APP_TEST_TOKEN
+#         env: DRIFTGATE_APP_TOKEN
 #         prefix: "Bearer "
 #     body:
 #       prompt: "{{.Prompt}}"

@@ -9,7 +9,7 @@ branding:
 inputs:
   version:
     description: >-
-      The released DriftGate version to use, for example v0.2.0. Pin an exact
+      The released DriftGate version to use, for example v0.4.0. Pin an exact
       release. Do not use a branch or a moving tag.
     required: true
   suite:
@@ -89,7 +89,7 @@ runs:
       shell: bash
       env:
         DRIFTGATE_VERSION: ${{ inputs.version }}
-      run: "${{ github.action_path }}/action/install.sh"
+      run: bash "${{ github.action_path }}/action/install.sh"
 
     - name: Validate suite offline
       shell: bash
@@ -112,7 +112,7 @@ runs:
         DRIFTGATE_PROVIDER_KEY_ENV: ${{ inputs.provider-key-env }}
         DRIFTGATE_BASE_URL: ${{ inputs.base-url }}
         DRIFTGATE_ALLOWED_HEADER_ENVS: ${{ inputs.allow-header-env }}
-      run: "${{ github.action_path }}/action/run.sh"
+      run: bash "${{ github.action_path }}/action/run.sh"
 
     - name: Upload reports
       if: always()

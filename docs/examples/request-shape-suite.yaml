@@ -1,7 +1,7 @@
 version: 1
 suite_id: structured-ticket-extraction
 provider: openai-compatible
-model: gpt-4o-mini
+model: gpt-6-luna
 base_url: https://api.openai.com/v1
 timeout: 30s
 concurrency: 3
@@ -14,8 +14,9 @@ retry:
 # Without it, each provider uses its own default payload.
 request:
   system_prompt: "Extract the ticket fields. Respond with JSON only."
-  temperature: 0
-  max_tokens: 512
+  # Reasoning models use max_completion_tokens, which also covers their
+  # thinking. For other models, set max_tokens and temperature instead.
+  max_completion_tokens: 2048
   json_mode: true
   response_schema:
     type: object

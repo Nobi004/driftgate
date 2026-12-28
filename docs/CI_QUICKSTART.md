@@ -1,6 +1,6 @@
 # CI with a Pinned DriftGate Release
 
-Use this recipe after the selected release assets are published and verified. `v0.2.0-rc.1` below is an example candidate name, not a claim that it exists remotely. Replace it with the reviewed published version and commit that choice.
+Use this recipe after the selected release assets are published and verified. `v0.4.0` below is not released yet. Replace it with the published version you reviewed, v0.4.0 or later, and commit that choice.
 
 First run a representative suite locally and accept its passing live artifact:
 
@@ -27,8 +27,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      DRIFTGATE_VERSION: v0.2.0-rc.1
-      DRIFTGATE_NO_ENV_FILE: "1" # v0.4.0 and later: read settings from the workflow only
+      DRIFTGATE_VERSION: v0.4.0
+      DRIFTGATE_NO_ENV_FILE: "1" # read settings from the workflow only
     steps:
       - uses: actions/checkout@v4
       - name: Install reviewed release
@@ -58,7 +58,7 @@ jobs:
           --junit artifacts/junit.xml
           --compare-output artifacts/comparison.json
         env:
-          APP_API_TOKEN: ${{ secrets.APP_API_TOKEN }}
+          DRIFTGATE_APP_TOKEN: ${{ secrets.APP_API_TOKEN }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -68,8 +68,8 @@ jobs:
           retention-days: 7
 ```
 
-Configure `APP_API_TOKEN` through your CI secret store and reference it in the suite's HTTP header configuration. Local fixtures and offline validation need no hosted provider keys. An assertion/comparison failure remains a failed job; report upload does not turn it green.
+Store the token as the secret `APP_API_TOKEN`, and set `env: DRIFTGATE_APP_TOKEN` on the header in the suite, as in the [HTTP example](examples/http-application-suite.yaml). A suite may read only variables that start with `DRIFTGATE_`; to use another name, pass `--allow-header-env NAME` to both `validate` and `run`. Local fixtures and offline validation need no hosted provider keys. An assertion/comparison failure remains a failed job; report upload does not turn it green.
 
-For pull requests from untrusted contributors, run offline validation or fixtures without secrets. Do not use `pull_request_target` to execute PR code with secrets. A protected predeployment workflow can run the secret-backed gate after review. Require review for baseline, suite policy, and workflow changes; the CLI cannot enforce repository ownership policies.
+GitHub gives no secrets to a pull request from a fork, so this gate cannot run on one. Run offline validation there and the gate after the merge. See [forks](../README.md#pull-requests-from-forks). Do not use `pull_request_target` to execute PR code with secrets. A protected predeployment workflow can run the secret-backed gate after review. Require review for baseline, suite policy, and workflow changes; the CLI cannot enforce repository ownership policies.
 
 When a model or endpoint changes intentionally, review an explicit `--allow-target-change` comparison before accepting a replacement baseline. Changed assertions, repeat counts, and policies need separate reviewed baseline approval.
