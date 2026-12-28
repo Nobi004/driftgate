@@ -17,7 +17,7 @@ import (
 const (
 	envFileName    = ".env"
 	noEnvFileFlag  = "no-env-file"
-	noEnvFileVar   = "DRIFTGATE_NO_ENV_FILE"
+	noEnvFileVar   = "BASEPLUMB_NO_ENV_FILE"
 	maxNamesListed = 5
 )
 
@@ -28,24 +28,28 @@ var envFileNames = []string{
 	"GROQ_API_KEY",
 	"OLLAMA_API_KEY",
 	"OPENAI_API_KEY",
-	"DRIFTGATE_API_KEY",
-	"DRIFTGATE_BASE_URL",
-	"DRIFTGATE_CONCURRENCY",
-	"DRIFTGATE_MAX_REQUESTS",
-	"DRIFTGATE_MODEL",
-	"DRIFTGATE_PROVIDER",
-	"DRIFTGATE_REPEAT",
-	"DRIFTGATE_TIMEOUT",
+	"BASEPLUMB_API_KEY",
+	"BASEPLUMB_BASE_URL",
+	"BASEPLUMB_CONCURRENCY",
+	"BASEPLUMB_MAX_REQUESTS",
+	"BASEPLUMB_MODEL",
+	"BASEPLUMB_PROVIDER",
+	"BASEPLUMB_REPEAT",
+	"BASEPLUMB_TIMEOUT",
 }
 
-// loadEnvFileForCommand applies the .env rules shared by run and validate.
-func loadEnvFileForCommand(cmd *cobra.Command) {
+// loadEnvFileForCommand applies the .env rules shared by run and validate. It
+// fails when a setting still uses its name from before the rename.
+func loadEnvFileForCommand(cmd *cobra.Command) error {
+	if err := checkRenamedVariables("", os.Getenv); err != nil {
+		return err
+	}
 	off, _ := cmd.Root().PersistentFlags().GetBool(noEnvFileFlag)
 	if envFileDisabled(off) {
-		return
+		return nil
 	}
 	allowedHeaderEnvs, _ := cmd.Root().PersistentFlags().GetStringSlice("allow-header-env")
-	loadEnvFile(cmd.ErrOrStderr(), allowedHeaderEnvs)
+	return loadEnvFile(cmd.ErrOrStderr(), allowedHeaderEnvs)
 }
 
 // envFileDisabled reports whether the operator turned the .env file off. Any
@@ -64,15 +68,23 @@ func envFileDisabled(flag bool) bool {
 //
 // A variable that is already set, even to an empty value, is left alone. Any
 // other name is ignored with a warning. Values are never printed.
-func loadEnvFile(warnings io.Writer, extraNames []string) {
+func loadEnvFile(warnings io.Writer, extraNames []string) error {
 	values, err := godotenv.Read(envFileName)
 	if errors.Is(err, fs.ErrNotExist) {
-		return
+		return nil
 	}
 	if err != nil {
 		// The parser error quotes the file, so it is not repeated here.
 		fmt.Fprintf(warnings, "warning: %s could not be read and was ignored\n", envFileName)
-		return
+		return nil
+	}
+	if err := checkRenamedVariables(" in "+envFileName, func(name string) string {
+		if value := os.Getenv(name); value != "" {
+			return value
+		}
+		return values[name]
+	}); err != nil {
+		return err
 	}
 
 	var ignored []string
@@ -89,12 +101,13 @@ func loadEnvFile(warnings io.Writer, extraNames []string) {
 		}
 	}
 	if len(ignored) == 0 {
-		return
+		return nil
 	}
 	slices.Sort(ignored)
 	list := strings.Join(ignored, ", ")
 	if len(ignored) > maxNamesListed {
 		list = fmt.Sprintf("%s and %d more", strings.Join(ignored[:maxNamesListed], ", "), len(ignored)-maxNamesListed)
 	}
-	fmt.Fprintf(warnings, "warning: %s sets variables that are not Driftgate settings; ignored: %s. Export a variable the suite needs, or name it with --allow-header-env\n", envFileName, list)
+	fmt.Fprintf(warnings, "warning: %s sets variables that are not Baseplumb settings; ignored: %s. Export a variable the suite needs, or name it with --allow-header-env\n", envFileName, list)
+	return nil
 }

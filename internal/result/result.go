@@ -11,7 +11,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/nobi004/driftgate/internal/config"
+	"github.com/nobi004/baseplumb/internal/config"
 )
 
 const (

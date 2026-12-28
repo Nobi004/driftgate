@@ -1,8 +1,8 @@
-# About Driftgate
+# About Baseplumb
 
-## What is Driftgate?
+## What is Baseplumb?
 
-Driftgate is an open-source LLM regression testing framework that validates AI model outputs against expected behavior. It sends prompts to Large Language Models (like **Claude**, **Groq**, or local models via **Ollama**) and checks if responses match your assertions — catching when behavior "drifts" from what you expect.
+Baseplumb is an open-source LLM regression testing framework that validates AI model outputs against expected behavior. It sends prompts to Large Language Models (like **Claude**, **Groq**, or local models via **Ollama**) and checks if responses match your assertions — catching when behavior "drifts" from what you expect.
 
 Think of it as **unit tests, but for LLM outputs**.
 
@@ -23,7 +23,7 @@ Without testing, you discover these issues **after your users do**.
 
 ## The Solution
 
-Driftgate lets you:
+Baseplumb lets you:
 
 1. **Define expected behavior** through test suites (YAML files)
 2. **Run tests automatically** against your LLM
@@ -36,7 +36,7 @@ Driftgate lets you:
 
 ### 1. Prompt Engineering Validation
 
-You have a prompt that powers a customer support chatbot. Driftgate ensures that rephrasing the prompt or upgrading the model doesn't break the output.
+You have a prompt that powers a customer support chatbot. Baseplumb ensures that rephrasing the prompt or upgrading the model doesn't break the output.
 
 ```yaml
 tests:
@@ -68,11 +68,11 @@ tests:
 
 ### 3. CI/CD Safety Gates
 
-Run Driftgate in your pipeline before deploying an LLM-powered feature. If tests fail, the deployment is blocked.
+Run Baseplumb in your pipeline before deploying an LLM-powered feature. If tests fail, the deployment is blocked.
 
 ```yaml
 # GitHub Actions
-- run: driftgate run --tag smoke
+- run: baseplumb run --tag smoke
   env:
     ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -83,7 +83,7 @@ Run Driftgate in your pipeline before deploying an LLM-powered feature. If tests
 Switching from one model to another? Run the same test suite to verify behavior is consistent.
 
 ```bash
-driftgate run --model openai/gpt-oss-20b
+baseplumb run --model openai/gpt-oss-20b
 ```
 **Groq:** Groq supports fast hosted models that are useful for regression testing. Current model options include:
 
@@ -93,7 +93,7 @@ driftgate run --model openai/gpt-oss-20b
 
 ### 5. Regression Detection
 
-Run nightly. If the LLM provider changes behavior (updates, deprecations), Driftgate catches it before your users do.
+Run nightly. If the LLM provider changes behavior (updates, deprecations), Baseplumb catches it before your users do.
 
 ### 6. Code Generation Validation
 
@@ -173,7 +173,7 @@ tests:
 
 ### Early Detection
 
-Catch issues before they reach production. Driftgate runs in seconds, not hours.
+Catch issues before they reach production. Baseplumb runs in seconds, not hours.
 
 ### Automated
 
@@ -181,7 +181,7 @@ No manual testing. Define your tests once, run them automatically in CI/CD.
 
 ### Non-Invasive
 
-Driftgate doesn't modify your application code. It tests the LLM independently.
+Baseplumb doesn't modify your application code. It tests the LLM independently.
 
 ### Fast Feedback
 
@@ -209,7 +209,7 @@ Uses smaller, cheaper models for testing (like Claude Haiku) while validating be
 
 ```
 ┌─────────────┐     ┌──────────────┐     ┌─────────────┐
-│  Suite YAML │────▶│   Driftgate  │────▶│  LLM API    │
+│  Suite YAML │────▶│   Baseplumb  │────▶│  LLM API    │
 │  (prompts + │     │   (runner)   │     │  (Claude)   │
 │  assertions)│     └──────────────┘     └─────────────┘
 └─────────────┘            │
@@ -229,7 +229,7 @@ Uses smaller, cheaper models for testing (like Claude Haiku) while validating be
 
 ## Comparison
 
-| Feature | Driftgate | Manual Testing | Custom Scripts |
+| Feature | Baseplumb | Manual Testing | Custom Scripts |
 |---------|-----------|----------------|----------------|
 | Setup time | Minutes | Hours | Days |
 | Maintenance | Low | High | High |
@@ -241,7 +241,7 @@ Uses smaller, cheaper models for testing (like Claude Haiku) while validating be
 
 ---
 
-## Who Should Use Driftgate?
+## Who Should Use Baseplumb?
 
 - **AI/ML Engineers** validating model behavior
 - **Prompt Engineers** testing prompt effectiveness
@@ -257,19 +257,19 @@ Uses smaller, cheaper models for testing (like Claude Haiku) while validating be
 
 ```bash
 # Install
-go install github.com/nobi004/driftgate@latest
+go install github.com/nobi004/baseplumb@latest
 
 # Setup (choose one)
 export ANTHROPIC_API_KEY=sk-ant-your-key-here
 # or
 export GROQ_API_KEY=gsk_your-key-here
 
-driftgate init
+baseplumb init
 
-# Edit .driftgate/suite.yaml with your tests
+# Edit .baseplumb/suite.yaml with your tests
 
 # Run
-driftgate run
+baseplumb run
 ```
 
 See [README.md](README.md) for full documentation.
@@ -278,7 +278,7 @@ See [README.md](README.md) for full documentation.
 
 ## Philosophy
 
-Driftgate believes that:
+Baseplumb believes that:
 
 1. **LLMs should be tested like any other software component**
 2. **Testing should be automated, not manual**

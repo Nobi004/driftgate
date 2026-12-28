@@ -1,23 +1,27 @@
-# Driftgate
+# Baseplumb
 
-Driftgate is a free, open-source CLI for checking expected AI outputs before a release.
+Baseplumb is a free, open-source CLI for checking expected AI outputs before a release.
 
 It reads YAML suites, sends prompts to a supported model provider, runs assertions against the responses, and prints clear pass/fail output for local development or CI.
 
 [![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat&logo=go&logoColor=white)](https://golang.org)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+> **Baseplumb was named DriftGate before v0.4.0.** Releases up to
+> `v0.4.0-rc.1` use the old name for the program, variables and folder. See
+> [moving to v0.4.0](docs/MIGRATION_V0.4.md#rename).
+
 ## Current Status
 
-This repository has published **v0.2.0** and has verified **v0.3.0** and **v0.4.0 release candidates**. Core DG-01 through DG-09 and DG-11 features are implemented, and native execution is verified on all five release targets. The v0.4.0 candidate closes the two ways a suite file could use DriftGate to read a secret or spend billed calls on requests that cannot succeed: a suite may now read only a `DRIFTGATE_` variable into a request header, and a provider credential only reaches the provider's official host. It also rejects an unknown field in every configuration block, records a provider failure's status code and failure class, and retries only a rate limit, a server error or a network error. Live-provider checks and external pilots still need recorded sign-off. See the [v0.4.0 evidence](docs/releases/v0.4-evidence.md), the [v0.3.0 evidence](docs/releases/v0.3-evidence.md), the [v0.2.0 evidence](docs/releases/v0.2-evidence.md), and the [release plan](docs/RELEASE_READY_IMPROVEMENT_PLAN.md).
+This repository has published **v0.2.0** and has verified **v0.3.0** and **v0.4.0 release candidates**. Core DG-01 through DG-09 and DG-11 features are implemented, and native execution is verified on all five release targets. The v0.4.0 candidate closes the two ways a suite file could use Baseplumb to read a secret or spend billed calls on requests that cannot succeed: a suite may now read only a `BASEPLUMB_` variable into a request header, and a provider credential only reaches the provider's official host. It also rejects an unknown field in every configuration block, records a provider failure's status code and failure class, and retries only a rate limit, a server error or a network error. Live-provider checks and external pilots still need recorded sign-off. See the [v0.4.0 evidence](docs/releases/v0.4-evidence.md), the [v0.3.0 evidence](docs/releases/v0.3-evidence.md), the [v0.2.0 evidence](docs/releases/v0.2-evidence.md), and the [release plan](docs/RELEASE_READY_IMPROVEMENT_PLAN.md).
 
 Implemented now:
 
-- `driftgate init` scaffolds a versioned suite and refuses to overwrite existing suites unless `--force` is used.
-- `driftgate validate` validates suites locally without API keys or network requests.
-- `driftgate run` uses the same resolved suite configuration as validation.
-- `driftgate run --output PATH` writes a versioned JSON run artifact.
-- `driftgate run --output -` writes JSON to stdout and diagnostics to stderr.
+- `baseplumb init` scaffolds a versioned suite and refuses to overwrite existing suites unless `--force` is used.
+- `baseplumb validate` validates suites locally without API keys or network requests.
+- `baseplumb run` uses the same resolved suite configuration as validation.
+- `baseplumb run --output PATH` writes a versioned JSON run artifact.
+- `baseplumb run --output -` writes JSON to stdout and diagnostics to stderr.
 - Legacy suites without `version` still work, with a migration warning.
 - Supported live providers: `groq`, `anthropic`, `ollama`, `openai-compatible`, and generic `http`.
 - Supported assertions: `contains`, `equals`, `regex`, `is_json`, `json_schema`, and `one_of`.
@@ -27,12 +31,12 @@ Implemented now:
 - `temperature` is sent only when the suite sets it, because some current models reject it. Set `request.temperature: 0` for steadier output on models that accept it.
 - Validation rejects an unknown field in every block, including `http`, `retry` and `policy`, and rejects an optional assertion field the assertion type does not support.
 - A provider credential is only sent over HTTPS, and only to the provider's own host unless the endpoint comes from a command line flag or an action input.
-- A suite may only read a `DRIFTGATE_` variable, or a variable named with `--allow-header-env`, into an outbound request header. `DRIFTGATE_API_KEY` must always be named.
+- A suite may only read a `BASEPLUMB_` variable, or a variable named with `--allow-header-env`, into an outbound request header. `BASEPLUMB_API_KEY` must always be named.
 - JSON artifacts include schema/hash versions, target hashes, verdict reasons, summary counts, latency diagnostics, and nullable token usage.
-- `driftgate run --markdown PATH` and `--junit PATH` export human and CI reports.
-- `driftgate baseline accept` promotes a passing live run to an accepted baseline.
-- `driftgate compare` and `driftgate run --compare` gate candidate runs against accepted baselines.
-- `driftgate demo` runs a recorded, offline no-key demonstration.
+- `baseplumb run --markdown PATH` and `--junit PATH` export human and CI reports.
+- `baseplumb baseline accept` promotes a passing live run to an accepted baseline.
+- `baseplumb compare` and `baseplumb run --compare` gate candidate runs against accepted baselines.
+- `baseplumb demo` runs a recorded, offline no-key demonstration.
 - A first-party composite GitHub Action (`action.yml`) installs a pinned, checksum-verified release, runs the gate, uploads reports, and comments the verdict on the pull request.
 - Artifact schemas are checked in under `docs/schemas/`.
 
@@ -55,61 +59,61 @@ See the [v0.2 implementation plan](docs/V0.2_IMPLEMENTATION_PLAN.md) and the [re
 
 ### Release Archives
 
-Download a versioned archive from [GitHub Releases](https://github.com/Nobi004/driftgate/releases). The latest published release is **v0.2.0**, verified by native execution on Linux amd64/arm64, macOS amd64/arm64, and Windows amd64. Choose the OS/architecture listed as verified in its release notes.
+Download a versioned archive from [GitHub Releases](https://github.com/Nobi004/baseplumb/releases). The latest published release is **v0.2.0**, which still uses the DriftGate name; the first Baseplumb release will be v0.4.0. Until then, [build from source](#build-from-source). v0.2.0 was verified by native execution on Linux amd64/arm64, macOS amd64/arm64, and Windows amd64. Choose the OS/architecture listed as verified in its release notes.
 
-Archives contain `driftgate` (`driftgate.exe` on Windows) and `LICENSE`; no Go runtime is required. Download the matching `SHA256SUMS` from the same release. On Linux, use `sha256sum --ignore-missing -c SHA256SUMS`; on macOS compare `shasum -a 256 ARCHIVE` with its entry; on Windows compare `Get-FileHash ARCHIVE -Algorithm SHA256` with its entry. Stop if they differ. Checksums detect corruption; obtain both files from the trusted release page.
+Archives contain `baseplumb` (`baseplumb.exe` on Windows) and `LICENSE`; no Go runtime is required. Download the matching `SHA256SUMS` from the same release. On Linux, use `sha256sum --ignore-missing -c SHA256SUMS`; on macOS compare `shasum -a 256 ARCHIVE` with its entry; on Windows compare `Get-FileHash ARCHIVE -Algorithm SHA256` with its entry. Stop if they differ. Checksums detect corruption; obtain both files from the trusted release page.
 
-Extract into a new directory, run `driftgate version`, then `driftgate demo`. Add that directory to PATH or invoke the executable by its full path. For CI, use the [pinned release quickstart](docs/CI_QUICKSTART.md).
+Extract into a new directory, run `baseplumb version`, then `baseplumb demo`. Add that directory to PATH or invoke the executable by its full path. For CI, use the [pinned release quickstart](docs/CI_QUICKSTART.md).
 
 ### Build From Source
 
 ```bash
-git clone https://github.com/nobi004/driftgate.git
-cd driftgate
-go build -o driftgate .
+git clone https://github.com/nobi004/baseplumb.git
+cd baseplumb
+go build -o baseplumb .
 ```
 
 On Windows PowerShell:
 
 ```powershell
-git clone https://github.com/nobi004/driftgate.git
-cd driftgate
-go build -o driftgate.exe .
+git clone https://github.com/nobi004/baseplumb.git
+cd baseplumb
+go build -o baseplumb.exe .
 ```
 
 ### With Go
 
 ```bash
-go install github.com/nobi004/driftgate@latest
+go install github.com/nobi004/baseplumb@latest
 ```
 
-During active development, building from the repository is the most reliable way to test the latest code.
+This works from v0.4.0 on. During active development, building from the repository is the most reliable way to test the latest code.
 
 ## Quick Start
 
 Choose a provider and model explicitly when creating a new suite:
 
 ```bash
-driftgate init --provider groq --model openai/gpt-oss-20b
+baseplumb init --provider groq --model openai/gpt-oss-20b
 ```
 
-`init` writes `.driftgate/suite.yaml`. If the file already exists, Driftgate refuses to overwrite it:
+`init` writes `.baseplumb/suite.yaml`. If the file already exists, Baseplumb refuses to overwrite it:
 
 ```bash
-driftgate init --provider groq --model openai/gpt-oss-20b
-# Error: .driftgate/suite.yaml already exists; use --force to overwrite
+baseplumb init --provider groq --model openai/gpt-oss-20b
+# Error: .baseplumb/suite.yaml already exists; use --force to overwrite
 ```
 
 Use `--force` only when you intentionally want to replace the suite:
 
 ```bash
-driftgate init --provider groq --model openai/gpt-oss-20b --force
+baseplumb init --provider groq --model openai/gpt-oss-20b --force
 ```
 
 Validate the suite without sending any model requests:
 
 ```bash
-driftgate validate .driftgate/suite.yaml
+baseplumb validate .baseplumb/suite.yaml
 ```
 
 Set the provider API key for a live hosted run:
@@ -127,14 +131,14 @@ $env:GROQ_API_KEY = "gsk_your-key-here"
 Run the suite:
 
 ```bash
-driftgate run .driftgate/suite.yaml
-driftgate run .driftgate/suite.yaml --output artifacts/run.json
+baseplumb run .baseplumb/suite.yaml
+baseplumb run .baseplumb/suite.yaml --output artifacts/run.json
 ```
 
 Example output:
 
 ```text
-OK: .driftgate/suite.yaml has 2 selected test(s), 0 skipped
+OK: .baseplumb/suite.yaml has 2 selected test(s), 0 skipped
 ```
 
 ```text
@@ -147,22 +151,22 @@ OK: .driftgate/suite.yaml has 2 selected test(s), 0 skipped
 ## Commands
 
 ```text
-driftgate init
-driftgate validate [suite-file]
-driftgate run [suite-file]
-driftgate demo
-driftgate baseline accept RUN_ARTIFACT
-driftgate compare BASELINE_ARTIFACT RUN_ARTIFACT
-driftgate version
+baseplumb init
+baseplumb validate [suite-file]
+baseplumb run [suite-file]
+baseplumb demo
+baseplumb baseline accept RUN_ARTIFACT
+baseplumb compare BASELINE_ARTIFACT RUN_ARTIFACT
+baseplumb version
 ```
 
 ### `init`
 
-Scaffold a new `.driftgate/suite.yaml`.
+Scaffold a new `.baseplumb/suite.yaml`.
 
 ```bash
-driftgate init --provider groq --model openai/gpt-oss-20b
-driftgate init --provider ollama --model llama3.2
+baseplumb init --provider groq --model openai/gpt-oss-20b
+baseplumb init --provider ollama --model llama3.2
 ```
 
 Required for new suites:
@@ -172,16 +176,16 @@ Required for new suites:
 
 Useful flag:
 
-- `--force`: overwrite an existing `.driftgate/suite.yaml`.
+- `--force`: overwrite an existing `.baseplumb/suite.yaml`.
 
 ### `validate`
 
 Validate a suite without credentials or network calls.
 
 ```bash
-driftgate validate
-driftgate validate .driftgate/suite.yaml
-driftgate validate .driftgate/suite.yaml --tag smoke
+baseplumb validate
+baseplumb validate .baseplumb/suite.yaml
+baseplumb validate .baseplumb/suite.yaml --tag smoke
 ```
 
 Validation catches:
@@ -203,14 +207,14 @@ Validation catches:
 Run a validated suite against the selected provider.
 
 ```bash
-driftgate run
-driftgate run .driftgate/suite.yaml
-driftgate run .driftgate/suite.yaml --tag smoke
-driftgate run .driftgate/suite.yaml --provider groq --model openai/gpt-oss-20b
-driftgate run .driftgate/suite.yaml --timeout 45s -c 3 --repeat 2 --max-requests 20
-driftgate run .driftgate/suite.yaml --output artifacts/run.json --markdown artifacts/run.md --junit artifacts/junit.xml
-driftgate run .driftgate/suite.yaml --compare .driftgate/baseline.json
-driftgate run .driftgate/suite.yaml --output -
+baseplumb run
+baseplumb run .baseplumb/suite.yaml
+baseplumb run .baseplumb/suite.yaml --tag smoke
+baseplumb run .baseplumb/suite.yaml --provider groq --model openai/gpt-oss-20b
+baseplumb run .baseplumb/suite.yaml --timeout 45s -c 3 --repeat 2 --max-requests 20
+baseplumb run .baseplumb/suite.yaml --output artifacts/run.json --markdown artifacts/run.md --junit artifacts/junit.xml
+baseplumb run .baseplumb/suite.yaml --compare .baseplumb/baseline.json
+baseplumb run .baseplumb/suite.yaml --output -
 ```
 
 `run` requires credentials for hosted providers:
@@ -228,21 +232,21 @@ The old `--baseline` flag is retired and exits 2 to protect accepted baselines. 
 Accept a passing live run:
 
 ```bash
-driftgate run .driftgate/suite.yaml --output artifacts/run.json
-driftgate baseline accept artifacts/run.json --path .driftgate/baseline.json --force
+baseplumb run .baseplumb/suite.yaml --output artifacts/run.json
+baseplumb baseline accept artifacts/run.json --path .baseplumb/baseline.json --force
 ```
 
 Compare a later run:
 
 ```bash
-driftgate run .driftgate/suite.yaml --output artifacts/candidate.json
-driftgate compare .driftgate/baseline.json artifacts/candidate.json --output artifacts/comparison.json --markdown artifacts/comparison.md
+baseplumb run .baseplumb/suite.yaml --output artifacts/candidate.json
+baseplumb compare .baseplumb/baseline.json artifacts/candidate.json --output artifacts/comparison.json --markdown artifacts/comparison.md
 ```
 
 Or gate in one command:
 
 ```bash
-driftgate run .driftgate/suite.yaml --compare .driftgate/baseline.json --compare-output artifacts/comparison.json
+baseplumb run .baseplumb/suite.yaml --compare .baseplumb/baseline.json --compare-output artifacts/comparison.json
 ```
 
 
@@ -256,8 +260,8 @@ changed policy and a changed suite are incompatible and block the comparison.
 Run the no-key recorded demo:
 
 ```bash
-driftgate demo
-driftgate demo --output-dir artifacts/demo
+baseplumb demo
+baseplumb demo --output-dir artifacts/demo
 ```
 
 The demo is labeled `Recorded demo - no live model calls`. It uses recorded support-ticket outputs, the real assertion/report/comparison code, and intentionally shows one candidate regression. By default it writes nothing.
@@ -265,8 +269,8 @@ The demo is labeled `Recorded demo - no live model calls`. It uses recorded supp
 ### JSON Artifacts
 
 ```bash
-driftgate run .driftgate/suite.yaml --output artifacts/run.json
-driftgate run .driftgate/suite.yaml --output -
+baseplumb run .baseplumb/suite.yaml --output artifacts/run.json
+baseplumb run .baseplumb/suite.yaml --output -
 ```
 
 JSON run artifacts use `schema_version: 1` and `kind: "run"`.
@@ -461,10 +465,10 @@ assertions:
 
 ## Configuration Precedence
 
-For scalar runtime settings, Driftgate resolves configuration in this order:
+For scalar runtime settings, Baseplumb resolves configuration in this order:
 
 1. Explicit CLI flag.
-2. `DRIFTGATE_*` environment variable.
+2. `BASEPLUMB_*` environment variable.
 3. Suite YAML.
 4. Documented default.
 
@@ -472,17 +476,17 @@ Supported environment overrides:
 
 | Environment variable | Setting |
 | --- | --- |
-| `DRIFTGATE_PROVIDER` | Provider |
-| `DRIFTGATE_MODEL` | Model |
-| `DRIFTGATE_BASE_URL` | Base URL |
-| `DRIFTGATE_TIMEOUT` | Timeout |
-| `DRIFTGATE_CONCURRENCY` | Concurrency |
-| `DRIFTGATE_REPEAT` | Repeat |
-| `DRIFTGATE_MAX_REQUESTS` | Request ceiling |
+| `BASEPLUMB_PROVIDER` | Provider |
+| `BASEPLUMB_MODEL` | Model |
+| `BASEPLUMB_BASE_URL` | Base URL |
+| `BASEPLUMB_TIMEOUT` | Timeout |
+| `BASEPLUMB_CONCURRENCY` | Concurrency |
+| `BASEPLUMB_REPEAT` | Repeat |
+| `BASEPLUMB_MAX_REQUESTS` | Request ceiling |
 
 An empty variable counts as unset.
 
-If provider is changed by a CLI flag or environment variable, Driftgate does not silently reuse the old provider's model or custom base URL. Supply the matching model explicitly.
+If provider is changed by a CLI flag or environment variable, Baseplumb does not silently reuse the old provider's model or custom base URL. Supply the matching model explicitly.
 
 ### The `.env` file
 
@@ -490,14 +494,14 @@ If provider is changed by a CLI flag or environment variable, Driftgate does not
 are loaded:
 
 - the provider keys `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY`,
-  `OLLAMA_API_KEY` and `DRIFTGATE_API_KEY`
+  `OLLAMA_API_KEY` and `BASEPLUMB_API_KEY`
 - the settings in the table above
 - variables named with `--allow-header-env`
 
 Any other name is ignored with a warning, so export a variable that a custom
 `api_key_env` needs. A variable that is already set is never replaced.
 
-Turn the file off with `--no-env-file` or `DRIFTGATE_NO_ENV_FILE=1`. The GitHub
+Turn the file off with `--no-env-file` or `BASEPLUMB_NO_ENV_FILE=1`. The GitHub
 Action always turns it off; do the same in any other CI.
 
 ## Providers
@@ -506,21 +510,21 @@ Action always turns it off; do the same in any other CI.
 
 ```bash
 export GROQ_API_KEY=gsk_your-key-here
-driftgate run --provider groq --model openai/gpt-oss-20b
+baseplumb run --provider groq --model openai/gpt-oss-20b
 ```
 
 ### Anthropic
 
 ```bash
 export ANTHROPIC_API_KEY=sk-ant-your-key-here
-driftgate run --provider anthropic --model claude-haiku-4-5-20251001
+baseplumb run --provider anthropic --model claude-haiku-4-5-20251001
 ```
 
 ### Ollama
 
 ```bash
 ollama serve
-driftgate run --provider ollama --model llama3.2
+baseplumb run --provider ollama --model llama3.2
 ```
 
 Use a model that is installed locally on your machine.
@@ -529,7 +533,7 @@ Use a model that is installed locally on your machine.
 
 ```bash
 export OPENAI_API_KEY=sk-your-key-here
-driftgate run --provider openai-compatible --model gpt-4.1-mini --base-url https://api.openai.com/v1
+baseplumb run --provider openai-compatible --model gpt-4.1-mini --base-url https://api.openai.com/v1
 ```
 
 Loopback endpoints can be used without an API key for local compatible servers.
@@ -564,7 +568,7 @@ HTTP URLs must be HTTPS unless they point at loopback. Redirects are disabled, r
 ### Credential and endpoint rules
 
 A suite file is a file in your repository, so anyone who can open a pull
-request can write one. Driftgate applies these rules so that a suite file
+request can write one. Baseplumb applies these rules so that a suite file
 cannot redirect a credential or read a secret:
 
 - **HTTPS only.** A provider endpoint must use HTTPS unless it points at
@@ -574,9 +578,9 @@ cannot redirect a credential or read a secret:
   from a command line flag or an action input, never from a suite file, a
   `.env` file or an environment variable.
 - **Named header variables only.** A suite may read an environment variable
-  into a request header only when the variable starts with `DRIFTGATE_` or
+  into a request header only when the variable starts with `BASEPLUMB_` or
   the operator named it with `--allow-header-env`. A suite cannot read
-  `AWS_SECRET_ACCESS_KEY` or any other runner secret. `DRIFTGATE_API_KEY`
+  `AWS_SECRET_ACCESS_KEY` or any other runner secret. `BASEPLUMB_API_KEY`
   holds the action's `api-key` input, so it is readable only when the
   operator names it with `--allow-header-env`.
 - **Suite directory only.** A `prompt_file` or `schema_file` must sit inside
@@ -590,7 +594,7 @@ Do not use `pull_request_target` with this action. It runs the workflow with
 the secrets of the base branch, which lets a pull request change the suite
 file and redirect a credential.
 
-Driftgate is free and open source. Live tests run against your local model or your own provider account; external API, CI, hardware, or model costs may apply.
+Baseplumb is free and open source. Live tests run against your local model or your own provider account; external API, CI, hardware, or model costs may apply.
 
 ## Exit Codes
 
@@ -607,7 +611,7 @@ Driftgate is free and open source. Live tests run against your local model or yo
 The repository ships a first-party composite action at `action.yml`. It installs a pinned release, verifies the archive checksum against the release `SHA256SUMS`, runs the gate, uploads the reports, and comments the verdict on the pull request.
 
 ```yaml
-name: DriftGate
+name: Baseplumb
 on:
   pull_request:
 
@@ -620,26 +624,26 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: Nobi004/driftgate@v0.2.0
+      - uses: Nobi004/baseplumb@v0.4.0
         with:
-          version: v0.2.0
-          suite: .driftgate/suite.yaml
-          baseline: .driftgate/baseline.json
+          version: v0.4.0
+          suite: .baseplumb/suite.yaml
+          baseline: .baseplumb/baseline.json
           provider-key-env: GROQ_API_KEY
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
 ```
 
-Pin `version` to an exact published release such as `v0.2.0`. The action refuses a branch name or a moving tag, and it fails the job when the downloaded archive does not match the published checksum.
+Pin `version` to an exact published release, v0.4.0 or later. The action refuses a branch name or a moving tag, and it fails the job when the downloaded archive does not match the published checksum.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
-| `version` | — | Exact release to install, for example `v0.2.0`. Required. |
-| `suite` | `.driftgate/suite.yaml` | Suite YAML to run. |
+| `version` | — | Exact release to install, for example `v0.4.0`. Required. |
+| `suite` | `.baseplumb/suite.yaml` | Suite YAML to run. |
 | `baseline` | — | Accepted baseline JSON to compare against. Empty skips the comparison. |
 | `artifact-dir` | `artifacts` | Directory the run and comparison artifacts are written to. |
 | `tag` | — | Only run tests carrying this tag. |
-| `extra-args` | — | Extra arguments appended to `driftgate run`. |
+| `extra-args` | — | Extra arguments appended to `baseplumb run`. |
 | `comment` | `true` | Post the summary comment on the pull request. |
 | `provider-key-env` | — | Name of the environment variable holding the provider key. |
 | `api-key` | — | Provider key value. Prefer `provider-key-env` and the CI secret store. |
@@ -657,27 +661,27 @@ For pull requests from untrusted contributors, omit both key inputs and run offl
 Current minimal GitHub Actions example:
 
 ```yaml
-name: Driftgate
+name: Baseplumb
 on:
   push:
   pull_request:
 
 jobs:
-  driftgate:
+  baseplumb:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.4'
-      - run: go install github.com/nobi004/driftgate@latest
-      - run: driftgate validate .driftgate/suite.yaml
-      - run: driftgate run .driftgate/suite.yaml --tag smoke --output artifacts/run.json --junit artifacts/junit.xml --compare .driftgate/baseline.json
+      - run: go install github.com/nobi004/baseplumb@latest
+      - run: baseplumb validate .baseplumb/suite.yaml
+      - run: baseplumb run .baseplumb/suite.yaml --tag smoke --output artifacts/run.json --junit artifacts/junit.xml --compare .baseplumb/baseline.json
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
 ```
 
-This example assumes `.driftgate/baseline.json` has already been accepted and committed.
+This example assumes `.baseplumb/baseline.json` has already been accepted and committed.
 
 The source-build example above is for development. For release use, follow the [pinned-binary CI quickstart](docs/CI_QUICKSTART.md); it retains failing exit codes and uploads reports on failure. Keep baseline and policy changes review-controlled. Never automatically accept a candidate as the baseline in CI.
 
@@ -715,7 +719,7 @@ Run the offline release check on Windows PowerShell:
 Build without VCS stamping when local git ownership blocks build metadata:
 
 ```bash
-go build -buildvcs=false -o driftgate .
+go build -buildvcs=false -o baseplumb .
 ```
 
 On Windows PowerShell, if the default Go build cache is not writable, use a workspace cache:
@@ -728,7 +732,7 @@ go test ./...
 ## Project Structure
 
 ```text
-driftgate/
+baseplumb/
 ├── main.go
 ├── cmd/
 │   ├── cmd.go
@@ -801,4 +805,4 @@ MIT License. See [LICENSE](LICENSE) for details.
 
 ## Support
 
-Use [GitHub Issues](https://github.com/nobi004/driftgate/issues) for bugs and feature requests. Do not paste API keys, `.env` files, private prompts, or confidential model outputs into public issues.
+Use [GitHub Issues](https://github.com/nobi004/baseplumb/issues) for bugs and feature requests. Do not paste API keys, `.env` files, private prompts, or confidential model outputs into public issues.

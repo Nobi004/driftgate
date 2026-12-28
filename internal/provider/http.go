@@ -14,7 +14,7 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/nobi004/driftgate/internal/jsonutil"
+	"github.com/nobi004/baseplumb/internal/jsonutil"
 )
 
 type httpProvider struct {

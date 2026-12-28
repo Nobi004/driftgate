@@ -13,7 +13,7 @@ import (
 
 // The schemas published in docs/schemas are the contract consumers validate
 // against. TestSchemaFilesAreValidJSON only proves those files parse; it does
-// not prove that the artifacts DriftGate actually writes conform to them.
+// not prove that the artifacts Baseplumb actually writes conform to them.
 //
 // These tests close that gap. QA-02 shipped a schema that required a
 // non-empty target/requested_model while the http provider correctly emits an

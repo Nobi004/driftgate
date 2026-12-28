@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/nobi004/driftgate/internal/result"
+	"github.com/nobi004/baseplumb/internal/result"
 )
 
 var (

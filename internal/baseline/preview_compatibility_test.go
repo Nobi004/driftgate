@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nobi004/driftgate/internal/assertion"
-	"github.com/nobi004/driftgate/internal/config"
-	"github.com/nobi004/driftgate/internal/result"
+	"github.com/nobi004/baseplumb/internal/assertion"
+	"github.com/nobi004/baseplumb/internal/config"
+	"github.com/nobi004/baseplumb/internal/result"
 )
 
 // buildSuite creates a resolved suite with the given test count.
@@ -42,7 +42,7 @@ func buildSuite(t *testing.T, count int) *config.ResolvedSuite {
 }
 
 // TestPreviewComparisonReportsOnlyContractDifferences guards the pre-flight
-// baseline compatibility check used by `driftgate run --compare`.
+// baseline compatibility check used by `baseplumb run --compare`.
 //
 // The check compares a *preview* artifact that has no samples yet, so every
 // case still carries the placeholder StatusError from NewRunArtifact. A
@@ -68,7 +68,7 @@ func TestPreviewComparisonReportsOnlyContractDifferences(t *testing.T) {
 	base.Finish()
 	base.Kind = result.KindBaseline
 
-	// Preview: what `driftgate run --compare` builds before executing.
+	// Preview: what `baseplumb run --compare` builds before executing.
 	preview := result.NewRunArtifact(plan, "test")
 
 	comparison, err := CompareContract(base, preview, CompareOptions{})

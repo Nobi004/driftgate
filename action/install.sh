@@ -1,17 +1,24 @@
 #!/usr/bin/env bash
-# Installs a pinned DriftGate release and verifies its checksum before use.
+# Installs a pinned Baseplumb release and verifies its checksum before use.
 #
 # The release archive and SHA256SUMS are fetched from the same GitHub release.
 # The script fails rather than continuing with an unverified binary.
 set -euo pipefail
 
-version="${DRIFTGATE_VERSION:?DRIFTGATE_VERSION is required}"
-repo="${DRIFTGATE_REPO:-nobi004/driftgate}"
+version="${BASEPLUMB_VERSION:?BASEPLUMB_VERSION is required}"
+repo="${BASEPLUMB_REPO:-nobi004/baseplumb}"
 
 if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
-  echo "::error::DRIFTGATE_VERSION must be an exact release like v0.2.0, got '$version'" >&2
+  echo "::error::BASEPLUMB_VERSION must be an exact release like v0.4.0, got '$version'" >&2
   exit 2
 fi
+
+case "$version" in
+  v0.[0-3].*|v0.4.0-rc.1)
+    echo "::error::$version was published as DriftGate; Baseplumb releases start at v0.4.0" >&2
+    exit 2
+    ;;
+esac
 
 os="$(uname -s | tr '[:upper:]' '[:lower:]')"
 case "$os" in
@@ -29,13 +36,13 @@ case "$arch" in
 esac
 
 if [[ "$os" == "windows" ]]; then
-  asset="driftgate-${version}-${os}-${arch}.zip"
+  asset="baseplumb-${version}-${os}-${arch}.zip"
 else
-  asset="driftgate-${version}-${os}-${arch}.tar.gz"
+  asset="baseplumb-${version}-${os}-${arch}.tar.gz"
 fi
 
 base="https://github.com/${repo}/releases/download/${version}"
-install_dir="${RUNNER_TEMP:-/tmp}/driftgate-${version}"
+install_dir="${RUNNER_TEMP:-/tmp}/baseplumb-${version}"
 mkdir -p "$install_dir"
 cd "$install_dir"
 
@@ -71,9 +78,9 @@ else
   tar -xzf "$asset"
 fi
 
-binary="$install_dir/driftgate"
+binary="$install_dir/baseplumb"
 if [[ "$os" == "windows" ]]; then
-  binary="$install_dir/driftgate.exe"
+  binary="$install_dir/baseplumb.exe"
 fi
 
 if [[ ! -x "$binary" ]]; then
@@ -84,5 +91,5 @@ fi
 chmod +x "$binary"
 "$binary" version
 echo "$install_dir" >> "${GITHUB_PATH:-/dev/null}"
-echo "DRIFTGATE_BIN=$binary" >> "${GITHUB_ENV:-/dev/null}"
-echo "Installed DriftGate ${version} for ${os}/${arch}"
+echo "BASEPLUMB_BIN=$binary" >> "${GITHUB_ENV:-/dev/null}"
+echo "Installed Baseplumb ${version} for ${os}/${arch}"

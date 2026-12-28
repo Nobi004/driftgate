@@ -26,9 +26,9 @@ func writeEnvFile(t *testing.T, content string) {
 
 func TestLoadEnvFileLoadsEveryDocumentedName(t *testing.T) {
 	names := []string{
-		"ANTHROPIC_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY", "OLLAMA_API_KEY", "DRIFTGATE_API_KEY",
-		"DRIFTGATE_PROVIDER", "DRIFTGATE_MODEL", "DRIFTGATE_BASE_URL", "DRIFTGATE_TIMEOUT",
-		"DRIFTGATE_CONCURRENCY", "DRIFTGATE_REPEAT", "DRIFTGATE_MAX_REQUESTS",
+		"ANTHROPIC_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY", "OLLAMA_API_KEY", "BASEPLUMB_API_KEY",
+		"BASEPLUMB_PROVIDER", "BASEPLUMB_MODEL", "BASEPLUMB_BASE_URL", "BASEPLUMB_TIMEOUT",
+		"BASEPLUMB_CONCURRENCY", "BASEPLUMB_REPEAT", "BASEPLUMB_MAX_REQUESTS",
 	}
 	unsetEnv(t, names...)
 	writeEnvFile(t, strings.Join(names, "=value\n")+"=value\n")
@@ -46,15 +46,15 @@ func TestLoadEnvFileLoadsEveryDocumentedName(t *testing.T) {
 }
 
 func TestLoadEnvFileIgnoresOtherNames(t *testing.T) {
-	unsetEnv(t, "QA_OTHER", "QA_NAMED", "DRIFTGATE_NO_ENV_FILE")
-	writeEnvFile(t, "QA_OTHER=private\nQA_NAMED=named\nDRIFTGATE_NO_ENV_FILE=1\n")
+	unsetEnv(t, "QA_OTHER", "QA_NAMED", "BASEPLUMB_NO_ENV_FILE")
+	writeEnvFile(t, "QA_OTHER=private\nQA_NAMED=named\nBASEPLUMB_NO_ENV_FILE=1\n")
 
 	var warnings bytes.Buffer
 	loadEnvFile(&warnings, []string{"QA_NAMED"})
 	if _, present := os.LookupEnv("QA_OTHER"); present {
 		t.Error("an undocumented name was loaded")
 	}
-	if _, present := os.LookupEnv("DRIFTGATE_NO_ENV_FILE"); present {
+	if _, present := os.LookupEnv("BASEPLUMB_NO_ENV_FILE"); present {
 		t.Error("the off switch must come from the real environment")
 	}
 	if os.Getenv("QA_NAMED") != "named" {
@@ -69,15 +69,15 @@ func TestLoadEnvFileIgnoresOtherNames(t *testing.T) {
 func TestLoadEnvFileKeepsExistingValues(t *testing.T) {
 	t.Setenv("GROQ_API_KEY", "real")
 	// An empty variable is still set, so the file must not fill it in.
-	t.Setenv("DRIFTGATE_MODEL", "")
-	writeEnvFile(t, "GROQ_API_KEY=file\nDRIFTGATE_MODEL=file\n")
+	t.Setenv("BASEPLUMB_MODEL", "")
+	writeEnvFile(t, "GROQ_API_KEY=file\nBASEPLUMB_MODEL=file\n")
 
 	loadEnvFile(&bytes.Buffer{}, nil)
 	if got := os.Getenv("GROQ_API_KEY"); got != "real" {
 		t.Errorf("GROQ_API_KEY = %q, want the existing value", got)
 	}
-	if got := os.Getenv("DRIFTGATE_MODEL"); got != "" {
-		t.Errorf("DRIFTGATE_MODEL = %q, want the existing empty value", got)
+	if got := os.Getenv("BASEPLUMB_MODEL"); got != "" {
+		t.Errorf("BASEPLUMB_MODEL = %q, want the existing empty value", got)
 	}
 }
 
@@ -104,12 +104,12 @@ func TestLoadEnvFileIsSilentWithoutAFile(t *testing.T) {
 
 func TestEnvFileDisabled(t *testing.T) {
 	for value, want := range map[string]bool{"": false, "0": false, "false": false, "1": true, "true": true, "yes": true} {
-		t.Setenv("DRIFTGATE_NO_ENV_FILE", value)
+		t.Setenv("BASEPLUMB_NO_ENV_FILE", value)
 		if got := envFileDisabled(false); got != want {
-			t.Errorf("DRIFTGATE_NO_ENV_FILE=%q disabled = %v, want %v", value, got, want)
+			t.Errorf("BASEPLUMB_NO_ENV_FILE=%q disabled = %v, want %v", value, got, want)
 		}
 	}
-	t.Setenv("DRIFTGATE_NO_ENV_FILE", "")
+	t.Setenv("BASEPLUMB_NO_ENV_FILE", "")
 	if !envFileDisabled(true) {
 		t.Error("the flag must turn the file off")
 	}

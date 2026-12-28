@@ -1,6 +1,6 @@
-# Driftgate Demo Test Suite
-# Run: driftgate run
-# Filter: driftgate run --tag smoke
+# Baseplumb Demo Test Suite
+# Run: baseplumb run
+# Filter: baseplumb run --tag smoke
 
 provider: groq
 model: openai/gpt-oss-20b

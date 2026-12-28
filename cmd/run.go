@@ -7,13 +7,13 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/nobi004/driftgate/internal/atomicfile"
-	baselinepkg "github.com/nobi004/driftgate/internal/baseline"
-	"github.com/nobi004/driftgate/internal/config"
-	"github.com/nobi004/driftgate/internal/provider"
-	"github.com/nobi004/driftgate/internal/report"
-	"github.com/nobi004/driftgate/internal/result"
-	"github.com/nobi004/driftgate/internal/runner"
+	"github.com/nobi004/baseplumb/internal/atomicfile"
+	baselinepkg "github.com/nobi004/baseplumb/internal/baseline"
+	"github.com/nobi004/baseplumb/internal/config"
+	"github.com/nobi004/baseplumb/internal/provider"
+	"github.com/nobi004/baseplumb/internal/report"
+	"github.com/nobi004/baseplumb/internal/result"
+	"github.com/nobi004/baseplumb/internal/runner"
 	"github.com/spf13/cobra"
 )
 
@@ -27,7 +27,13 @@ var runCmd = &cobra.Command{
 			suiteFile = args[0]
 		}
 
-		loadEnvFileForCommand(cmd)
+		comparePath, _ := cmd.Flags().GetString("compare")
+		if err := checkRenamedFolder(suiteFile, comparePath); err != nil {
+			return err
+		}
+		if err := loadEnvFileForCommand(cmd); err != nil {
+			return err
+		}
 
 		tagFilter, _ := cmd.Flags().GetString("tag")
 		resolved, err := config.ResolveSuite(suiteFile, resolveOptionsFromFlags(cmd, tagFilter, true))
@@ -67,7 +73,6 @@ var runCmd = &cobra.Command{
 		outputPath, _ := cmd.Flags().GetString("output")
 		markdownPath, _ := cmd.Flags().GetString("markdown")
 		junitPath, _ := cmd.Flags().GetString("junit")
-		comparePath, _ := cmd.Flags().GetString("compare")
 		compareOutputPath, _ := cmd.Flags().GetString("compare-output")
 		compareMarkdownPath, _ := cmd.Flags().GetString("compare-markdown")
 		allowTargetChange, _ := cmd.Flags().GetBool("allow-target-change")

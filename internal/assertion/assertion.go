@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/nobi004/driftgate/internal/jsonutil"
-	"github.com/nobi004/driftgate/internal/safefile"
+	"github.com/nobi004/baseplumb/internal/jsonutil"
+	"github.com/nobi004/baseplumb/internal/safefile"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )

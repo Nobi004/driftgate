@@ -28,12 +28,12 @@ func environmentSuitePath(t *testing.T, baseURL string) string {
 func clearKeys(t *testing.T) {
 	t.Helper()
 	t.Setenv("OPENAI_API_KEY", "")
-	t.Setenv("DRIFTGATE_API_KEY", "")
+	t.Setenv("BASEPLUMB_API_KEY", "")
 }
 
 func TestResolveSuite_EmptyNumericEnvironmentIsUnset(t *testing.T) {
 	for _, name := range []string{"REPEAT", "CONCURRENCY", "MAX_REQUESTS"} {
-		t.Setenv("DRIFTGATE_"+name, "")
+		t.Setenv("BASEPLUMB_"+name, "")
 	}
 	resolved, err := ResolveSuite(environmentSuitePath(t, "https://api.openai.com/v1"), ResolveOptions{})
 	if err != nil {
@@ -47,7 +47,7 @@ func TestResolveSuite_EmptyNumericEnvironmentIsUnset(t *testing.T) {
 func TestResolveSuite_InvalidNumericEnvironmentIsRejected(t *testing.T) {
 	for _, name := range []string{"REPEAT", "CONCURRENCY", "MAX_REQUESTS"} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("DRIFTGATE_"+name, "many")
+			t.Setenv("BASEPLUMB_"+name, "many")
 			if _, err := ResolveSuite(environmentSuitePath(t, "https://api.openai.com/v1"), ResolveOptions{}); err == nil {
 				t.Fatal("expected an invalid number to be rejected")
 			}
