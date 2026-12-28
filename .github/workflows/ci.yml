@@ -18,9 +18,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Apple Silicon runners can queue until the job is canceled. The release
-        # workflow still tests both Mac architectures.
-        os: [ubuntu-latest, windows-latest, macos-15-intel]
+        # Hosted Mac runners can queue until the job is canceled, so pull requests
+        # skip macOS. It runs on main and version tags, and the release workflow
+        # tests both Mac architectures.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-15-intel"]') }}
     steps:
       - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
       - uses: actions/setup-go@0c52d547c9bc32b1aa3301fd7a9cb496313a4491 # v5.0.0
