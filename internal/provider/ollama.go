@@ -46,18 +46,19 @@ func (o *ollamaProvider) Generate(ctx context.Context, genReq Request) (Response
 		"model":  o.model,
 		"prompt": genReq.Prompt,
 		"stream": false,
-		"options": map[string]interface{}{
-			"temperature": 0.0, // deterministic for testing
-		},
 	}
+	options := map[string]interface{}{}
 	if o.request.Temperature != nil {
-		payload["options"].(map[string]interface{})["temperature"] = *o.request.Temperature
+		options["temperature"] = *o.request.Temperature
 	}
 	if o.request.MaxTokens != nil {
-		payload["options"].(map[string]interface{})["num_predict"] = *o.request.MaxTokens
+		options["num_predict"] = *o.request.MaxTokens
 	}
 	if o.request.Seed != nil {
-		payload["options"].(map[string]interface{})["seed"] = *o.request.Seed
+		options["seed"] = *o.request.Seed
+	}
+	if len(options) > 0 {
+		payload["options"] = options
 	}
 	if o.request.JSONMode {
 		payload["format"] = "json"
@@ -89,12 +90,7 @@ func (o *ollamaProvider) Generate(ctx context.Context, genReq Request) (Response
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		bodyBytes, readErr := readLimited(resp.Body)
-		if readErr != nil {
-			return Response{}, readErr
-		}
-		return Response{}, newProviderError(resp.StatusCode, "ollama", safeBody(bodyBytes))
-
+		return Response{}, statusError("ollama", resp)
 	}
 	var result struct {
 		Response    string `json:"response"`
@@ -103,8 +99,12 @@ func (o *ollamaProvider) Generate(ctx context.Context, genReq Request) (Response
 		PromptCount *int   `json:"prompt_eval_count"` // Tokens in prompt
 	}
 
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	respBody, err := readBody("ollama", resp.Body)
+	if err != nil {
 		return Response{}, err
+	}
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return Response{}, newDecodeError("ollama", err)
 	}
 	return Response{
 		Text:      result.Response,

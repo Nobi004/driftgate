@@ -106,12 +106,15 @@ type HTTPConfig struct {
 // RequestConfig controls the payload sent to the provider. It lets a suite
 // reproduce the request the application under test actually makes.
 type RequestConfig struct {
-	SystemPrompt   string         `yaml:"system_prompt"`
-	Temperature    *float64       `yaml:"temperature"`
-	MaxTokens      *int           `yaml:"max_tokens"`
-	Seed           *int           `yaml:"seed"`
-	JSONMode       bool           `yaml:"json_mode"`
-	ResponseSchema map[string]any `yaml:"response_schema"`
+	SystemPrompt string   `yaml:"system_prompt"`
+	Temperature  *float64 `yaml:"temperature"`
+	MaxTokens    *int     `yaml:"max_tokens"`
+	// MaxCompletionTokens is the limit OpenAI reasoning models accept instead
+	// of max_tokens.
+	MaxCompletionTokens *int           `yaml:"max_completion_tokens"`
+	Seed                *int           `yaml:"seed"`
+	JSONMode            bool           `yaml:"json_mode"`
+	ResponseSchema      map[string]any `yaml:"response_schema"`
 }
 
 type HTTPHeader struct {
@@ -191,7 +194,7 @@ type ResolvedSuite struct {
 func (s *ResolvedSuite) RequestConfigured() bool {
 	r := s.Request
 	return r.SystemPrompt != "" || r.Temperature != nil || r.MaxTokens != nil ||
-		r.Seed != nil || r.JSONMode || len(r.ResponseSchema) > 0
+		r.MaxCompletionTokens != nil || r.Seed != nil || r.JSONMode || len(r.ResponseSchema) > 0
 }
 
 type ResolvedTest struct {
@@ -381,7 +384,7 @@ func validateSuite(suite *Suite, opts ResolveOptions) (*ResolvedSuite, error) {
 			return nil, err
 		}
 	}
-	if err := validateRequestConfig(suite.Request); err != nil {
+	if err := validateRequestConfig(suite.Request, providerName); err != nil {
 		return nil, err
 	}
 
@@ -491,7 +494,7 @@ func validateSuite(suite *Suite, opts ResolveOptions) (*ResolvedSuite, error) {
 		return nil, fmt.Errorf("planned requests %d exceed max_requests %d", plannedRequests, maxRequests)
 	}
 
-	apiKey, apiKeySource, err := resolveAPIKey(suite, providerName, providerExplicit, opts.RequireCredentials)
+	apiKey, apiKeySource, err := resolveAPIKey(suite, providerName, baseURL, providerExplicit, opts.RequireCredentials)
 	if err != nil {
 		return nil, err
 	}
@@ -564,10 +567,14 @@ func resolvePromptText(tc TestCase, baseDir string, index int) (string, error) {
 
 // resolveAPIKey returns the provider credential and the name of the
 // environment variable it was read from. The source name is safe to report in
-// an error; the credential value never is.
-func resolveAPIKey(suite *Suite, providerName string, providerExplicit bool, required bool) (string, string, error) {
+// an error; the credential value never is. The name is empty when there is no
+// credential.
+func resolveAPIKey(suite *Suite, providerName, baseURL string, providerExplicit, required bool) (string, string, error) {
 	if providerName == "ollama" {
-		return os.Getenv("OLLAMA_API_KEY"), "OLLAMA_API_KEY", nil
+		if apiKey := os.Getenv("OLLAMA_API_KEY"); apiKey != "" {
+			return apiKey, "OLLAMA_API_KEY", nil
+		}
+		return "", "", nil
 	}
 	if providerName == "http" {
 		return "", "", nil
@@ -579,15 +586,20 @@ func resolveAPIKey(suite *Suite, providerName string, providerExplicit bool, req
 	if envName == "" {
 		envName = defaultProviderKeyEnv(providerName)
 	}
-	apiKey := os.Getenv(envName)
-	if apiKey == "" && !providerExplicit {
-		apiKey = os.Getenv("DRIFTGATE_API_KEY")
-		envName = "DRIFTGATE_API_KEY"
+	if apiKey := os.Getenv(envName); apiKey != "" {
+		return apiKey, envName, nil
 	}
-	if required && apiKey == "" {
-		return "", envName, fmt.Errorf("%s not set", envName)
+	if !providerExplicit {
+		if apiKey := os.Getenv("DRIFTGATE_API_KEY"); apiKey != "" {
+			return apiKey, "DRIFTGATE_API_KEY", nil
+		}
 	}
-	return apiKey, envName, nil
+	// A local server usually has no key to check.
+	keyless := providerName == "openai-compatible" && endpoint.IsLoopbackURL(baseURL)
+	if required && !keyless {
+		return "", "", fmt.Errorf("%s not set", envName)
+	}
+	return "", "", nil
 }
 
 func resolveString(name, yamlValue, flagValue string, flagSet bool) (string, bool) {
@@ -621,7 +633,8 @@ func resolveInt(name string, yamlValue, flagValue int, flagSet bool, defaultValu
 	if flagSet {
 		return flagValue
 	}
-	if envValue, ok := os.LookupEnv("DRIFTGATE_" + name); ok {
+	// An empty variable counts as unset, as it does for the text settings.
+	if envValue := os.Getenv("DRIFTGATE_" + name); envValue != "" {
 		parsed, err := strconv.Atoi(envValue)
 		if err == nil {
 			return parsed
@@ -692,7 +705,7 @@ func validateHTTPConfig(cfg HTTPConfig, allowedHeaderEnvs []string) error {
 	return nil
 }
 
-func validateRequestConfig(cfg RequestConfig) error {
+func validateRequestConfig(cfg RequestConfig, providerName string) error {
 	if cfg.Temperature != nil {
 		temp := *cfg.Temperature
 		if temp < 0 || temp > 2 {
@@ -701,6 +714,17 @@ func validateRequestConfig(cfg RequestConfig) error {
 	}
 	if cfg.MaxTokens != nil && *cfg.MaxTokens < 1 {
 		return fmt.Errorf("request.max_tokens must be at least 1")
+	}
+	if cfg.MaxCompletionTokens != nil {
+		if *cfg.MaxCompletionTokens < 1 {
+			return fmt.Errorf("request.max_completion_tokens must be at least 1")
+		}
+		if cfg.MaxTokens != nil {
+			return fmt.Errorf("request.max_tokens and request.max_completion_tokens cannot both be set")
+		}
+		if providerName != "openai-compatible" && providerName != "groq" {
+			return fmt.Errorf("request.max_completion_tokens is not supported by the %s provider; use request.max_tokens", providerName)
+		}
 	}
 	if cfg.Seed != nil && *cfg.Seed < 0 {
 		return fmt.Errorf("request.seed must not be negative")
@@ -720,7 +744,7 @@ func validateRequestFields(node *yaml.Node, path string) error {
 		return nil
 	}
 	allowed := map[string]bool{
-		"system_prompt": true, "temperature": true, "max_tokens": true,
+		"system_prompt": true, "temperature": true, "max_tokens": true, "max_completion_tokens": true,
 		"seed": true, "json_mode": true, "response_schema": true,
 	}
 	for i := 0; i < len(node.Content); i += 2 {

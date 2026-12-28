@@ -3,7 +3,6 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/joho/godotenv"
 	"github.com/nobi004/driftgate/internal/config"
 	"github.com/spf13/cobra"
 )
@@ -18,7 +17,7 @@ var validateCmd = &cobra.Command{
 			suiteFile = args[0]
 		}
 
-		_ = godotenv.Load()
+		loadEnvFileForCommand(cmd)
 
 		tagFilter, _ := cmd.Flags().GetString("tag")
 		resolved, err := config.ResolveSuite(suiteFile, resolveOptionsFromFlags(cmd, tagFilter, false))

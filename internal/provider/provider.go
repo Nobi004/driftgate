@@ -42,6 +42,10 @@ type RequestShape struct {
 	// MaxTokens caps the generated length when set.
 	MaxTokens *int
 
+	// MaxCompletionTokens caps the generated length, including reasoning
+	// tokens. OpenAI reasoning models reject max_tokens and need this instead.
+	MaxCompletionTokens *int
+
 	// Seed requests deterministic sampling where the provider supports it.
 	Seed *int
 
@@ -55,7 +59,7 @@ type RequestShape struct {
 
 // RequestShapeEnabled reports whether the shape changes provider defaults.
 func (s RequestShape) RequestShapeEnabled() bool {
-	return s.SystemPrompt != "" || s.Temperature != nil || s.MaxTokens != nil || s.Seed != nil || s.JSONMode || len(s.ResponseSchema) > 0
+	return s.SystemPrompt != "" || s.Temperature != nil || s.MaxTokens != nil || s.MaxCompletionTokens != nil || s.Seed != nil || s.JSONMode || len(s.ResponseSchema) > 0
 }
 
 // Config holds provider-agnostic configuration

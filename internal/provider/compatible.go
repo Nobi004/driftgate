@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -29,7 +29,7 @@ func NewCompatible(cfg Config) (Provider, error) {
 	if err := validateProviderBaseURL("openai-compatible", cfg.BaseURL, cfg.AllowCustomBaseURL); err != nil {
 		return nil, err
 	}
-	if cfg.APIKey != "" && !isLoopbackURL(cfg.BaseURL) {
+	if cfg.APIKey == "" && !isLoopbackURL(cfg.BaseURL) {
 		return nil, fmt.Errorf("openai-compatible provider requires api key for non-loopback endpoints")
 	}
 	return &compatibleProvider{
@@ -46,8 +46,7 @@ func (p *compatibleProvider) Name() string { return "openai-compatible" }
 func (p *compatibleProvider) Generate(ctx context.Context, req Request) (Response, error) {
 	start := time.Now()
 	payload := map[string]any{
-		"model":       p.model,
-		"temperature": 0.0, // deterministic for testing
+		"model": p.model,
 		"messages": []map[string]string{
 			{"role": "user", "content": req.Prompt},
 		},
@@ -55,6 +54,9 @@ func (p *compatibleProvider) Generate(ctx context.Context, req Request) (Respons
 	}
 	if p.request.MaxTokens != nil {
 		payload["max_tokens"] = *p.request.MaxTokens
+	}
+	if p.request.MaxCompletionTokens != nil {
+		payload["max_completion_tokens"] = *p.request.MaxCompletionTokens
 	}
 	if p.request.Temperature != nil {
 		payload["temperature"] = *p.request.Temperature
@@ -97,12 +99,12 @@ func (p *compatibleProvider) Generate(ctx context.Context, req Request) (Respons
 		return Response{}, newNetworkError("compatible", err)
 	}
 	defer resp.Body.Close()
-	respBody, err := readLimited(resp.Body)
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return Response{}, statusError("compatible", resp)
+	}
+	respBody, err := readBody("compatible", resp.Body)
 	if err != nil {
 		return Response{}, err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return Response{}, newProviderError(resp.StatusCode, "compatible", safeBody(respBody))
 	}
 	var decoded struct {
 		Model   string `json:"model"`
@@ -117,10 +119,10 @@ func (p *compatibleProvider) Generate(ctx context.Context, req Request) (Respons
 		} `json:"usage"`
 	}
 	if err := json.Unmarshal(respBody, &decoded); err != nil {
-		return Response{}, fmt.Errorf("decode compatible response: %w", err)
+		return Response{}, newDecodeError("compatible", err)
 	}
 	if len(decoded.Choices) == 0 {
-		return Response{}, fmt.Errorf("empty response from compatible provider")
+		return Response{}, newDecodeError("compatible", errors.New("response has no choices"))
 	}
 	actualModel := decoded.Model
 	if actualModel == "" {
@@ -133,24 +135,4 @@ func (p *compatibleProvider) Generate(ctx context.Context, req Request) (Respons
 		Latency:   time.Since(start),
 		Model:     actualModel,
 	}, nil
-}
-
-func readLimited(r io.Reader) ([]byte, error) {
-	limited := io.LimitReader(r, 2*1024*1024+1)
-	body, err := io.ReadAll(limited)
-	if err != nil {
-		return nil, err
-	}
-	if len(body) > 2*1024*1024 {
-		return nil, fmt.Errorf("response body exceeds 2 MiB limit")
-	}
-	return body, nil
-}
-
-func safeBody(body []byte) string {
-	text := string(body)
-	if len(text) > 512 {
-		return text[:512] + "...(truncated)"
-	}
-	return text
 }

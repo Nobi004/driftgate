@@ -350,6 +350,32 @@ STUB
   pass "$name"
 }
 
+test_env_file_is_turned_off() {
+  local name="the .env file is turned off for the gate"
+  local case_dir="$work_dir/envfile-case"
+  mkdir -p "$case_dir/bin" "$case_dir/out"
+
+  cat > "$case_dir/bin/driftgate" <<'STUB'
+#!/usr/bin/env bash
+echo "DRIFTGATE_NO_ENV_FILE=[${DRIFTGATE_NO_ENV_FILE:-unset}]"
+exit 0
+STUB
+  chmod +x "$case_dir/bin/driftgate"
+
+  ( cd "$case_dir" \
+    && PATH="$case_dir/bin:$PATH" \
+       GITHUB_OUTPUT="$case_dir/out/github_output" \
+       DRIFTGATE_SUITE="suite.yaml" \
+       DRIFTGATE_ARTIFACT_DIR="artifacts" \
+       bash "$run_script" > "$case_dir/stdout" 2>&1 )
+
+  if ! grep -q "DRIFTGATE_NO_ENV_FILE=\[1\]" "$case_dir/stdout"; then
+    fail "$name ($(cat "$case_dir/stdout"))"; return
+  fi
+  pass "$name"
+}
+
+test_env_file_is_turned_off
 test_exit_code_propagation
 test_failure_maps_to_fail_verdict
 test_error_codes_map_to_error_verdict

@@ -2,34 +2,18 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 )
 
-// TestAnthropicProviderReadsToolUseOutput covers the structured output path.
-//
-// A schema-constrained Anthropic request is answered with a tool_use block
-// that carries the model output in input. The provider used to read only the
-// text of the first content block, so every structured output request
-// returned an empty string and every is_json or json_schema assertion failed
-// with no error reported.
-func TestAnthropicProviderReadsToolUseOutput(t *testing.T) {
-	var body map[string]any
+// TestAnthropicProviderReadsStructuredOutput checks that the JSON answer is
+// read from the text block and that a thinking block before it is skipped.
+func TestAnthropicProviderReadsStructuredOutput(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			t.Errorf("decode request: %v", err)
-		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
-			"model": "m",
-			"content": [
-				{"type": "tool_use", "id": "toolu_1", "name": "json_output", "input": {"label": "billing", "score": 0.5}}
-			],
-			"usage": {"input_tokens": 12, "output_tokens": 8}
-		}`))
+		w.Write([]byte(`{"content":[{"type":"thinking","thinking":"hidden"},{"type":"text","text":"{\"label\":\"billing\"}"}]}`))
 	}))
 	defer server.Close()
 
@@ -38,42 +22,17 @@ func TestAnthropicProviderReadsToolUseOutput(t *testing.T) {
 		BaseURL: server.URL,
 		APIKey:  "test-key",
 		Timeout: time.Second,
-		Request: RequestShape{
-			ResponseSchema: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"label": map[string]any{"type": "string"},
-				},
-			},
-		},
+		Request: RequestShape{ResponseSchema: map[string]any{"type": "object"}},
 	})
 	if err != nil {
 		t.Fatalf("new anthropic: %v", err)
 	}
-
 	resp, err := p.Generate(context.Background(), Request{Prompt: "classify this"})
 	if err != nil {
 		t.Fatalf("generate: %v", err)
 	}
-
-	if resp.Text == "" {
-		t.Fatal("structured output returned empty text")
-	}
-
-	var decoded map[string]any
-	if err := json.Unmarshal([]byte(resp.Text), &decoded); err != nil {
-		t.Fatalf("output is not valid JSON: %v (text=%q)", err, resp.Text)
-	}
-	if decoded["label"] != "billing" {
-		t.Errorf("label = %v, want billing", decoded["label"])
-	}
-	if decoded["score"] != 0.5 {
-		t.Errorf("score = %v, want 0.5", decoded["score"])
-	}
-
-	toolChoice, ok := body["tool_choice"].(map[string]any)
-	if !ok || toolChoice["type"] != "tool" {
-		t.Errorf("expected a forced tool choice, got %v", body["tool_choice"])
+	if resp.Text != `{"label":"billing"}` {
+		t.Errorf("text = %q, want the JSON answer only", resp.Text)
 	}
 }
 

@@ -95,6 +95,7 @@ runs:
       shell: bash
       env:
         DRIFTGATE_SUITE: ${{ inputs.suite }}
+        DRIFTGATE_NO_ENV_FILE: "1"
       run: driftgate validate "$DRIFTGATE_SUITE"
 
     - name: Gate candidate
