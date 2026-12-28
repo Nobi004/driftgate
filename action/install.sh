@@ -9,7 +9,7 @@ version="${DRIFTGATE_VERSION:?DRIFTGATE_VERSION is required}"
 repo="${DRIFTGATE_REPO:-nobi004/driftgate}"
 
 if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
-  echo "::error::DRIFTGATE_VERSION must be an exact release like v0.2.0, got '$version'" >&2
+  echo "::error::DRIFTGATE_VERSION must be an exact release like v0.4.0, got '$version'" >&2
   exit 2
 fi
 

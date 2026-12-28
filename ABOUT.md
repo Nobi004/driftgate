@@ -45,6 +45,7 @@ tests:
     assertions:
       - type: contains
         value: "hello"
+        case_sensitive: false
 ```
 
 ### 2. Content Moderation Testing
@@ -68,13 +69,12 @@ tests:
 
 ### 3. CI/CD Safety Gates
 
-Run Driftgate in your pipeline before deploying an LLM-powered feature. If tests fail, the deployment is blocked.
+Run Driftgate in your pipeline before deploying an LLM-powered feature. If tests fail, the deployment is blocked. See the [CI guide](docs/CI_QUICKSTART.md) for a complete workflow.
 
 ```yaml
-# GitHub Actions
+# GitHub Actions, after installing a pinned release
 - run: driftgate run --tag smoke
   env:
-    ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
 ```
 
@@ -89,7 +89,6 @@ driftgate run --model openai/gpt-oss-20b
 
 - `openai/gpt-oss-20b` — Fast current default
 - `openai/gpt-oss-120b` — Larger production model
-- `qwen/qwen3.6-27b` — Preview model
 
 ### 5. Regression Detection
 
@@ -256,15 +255,12 @@ Uses smaller, cheaper models for testing (like Claude Haiku) while validating be
 ## Getting Started
 
 ```bash
-# Install
-go install github.com/nobi004/driftgate@latest
+# Install (once v0.4.0 is released; until then, build from source)
+go install github.com/nobi004/driftgate@v0.4.0
 
-# Setup (choose one)
-export ANTHROPIC_API_KEY=sk-ant-your-key-here
-# or
+# Choose a provider and set its key
 export GROQ_API_KEY=gsk_your-key-here
-
-driftgate init
+driftgate init --provider groq --model openai/gpt-oss-20b
 
 # Edit .driftgate/suite.yaml with your tests
 

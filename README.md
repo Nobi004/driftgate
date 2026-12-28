@@ -7,9 +7,21 @@ It reads YAML suites, sends prompts to a supported model provider, runs assertio
 [![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat&logo=go&logoColor=white)](https://golang.org)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+> **Pull requests from forks:** GitHub does not give them your secrets, so a gate
+> that calls a hosted model cannot run on them. See
+> [forks](#pull-requests-from-forks).
+
+This project is not related to the AI governance product at driftgate.ai.
+
 ## Current Status
 
-This repository has published **v0.2.0** and has verified **v0.3.0** and **v0.4.0 release candidates**. Core DG-01 through DG-09 and DG-11 features are implemented, and native execution is verified on all five release targets. The v0.4.0 candidate closes the two ways a suite file could use DriftGate to read a secret or spend billed calls on requests that cannot succeed: a suite may now read only a `DRIFTGATE_` variable into a request header, and a provider credential only reaches the provider's official host. It also rejects an unknown field in every configuration block, records a provider failure's status code and failure class, and retries only a rate limit, a server error or a network error. Live-provider checks and external pilots still need recorded sign-off. See the [v0.4.0 evidence](docs/releases/v0.4-evidence.md), the [v0.3.0 evidence](docs/releases/v0.3-evidence.md), the [v0.2.0 evidence](docs/releases/v0.2-evidence.md), and the [release plan](docs/RELEASE_READY_IMPROVEMENT_PLAN.md).
+| Version | Status |
+| --- | --- |
+| v0.2.0 | Latest release |
+| v0.3.0-rc.1 | Prerelease |
+| v0.4.0 | In preparation; this README describes it |
+
+See the [v0.4.0 release notes](docs/releases/v0.4-release-notes.md) for what changes.
 
 Implemented now:
 
@@ -46,16 +58,14 @@ Known limitations of the current build:
 
 Not shipped yet:
 
-- Live hosted-provider verification beyond Groq. The v0.3.0 candidate was verified against a live Groq call and a live HTTP round trip against a local application. Anthropic was attempted and rejected with HTTP 401 by the configured credential, so it stays unverified. Ollama and OpenAI-compatible had no reachable server. The v0.4.0 candidate made no live provider call, so it adds no new provider row. See the [provider matrix](docs/releases/v0.3-evidence.md#live-provider-verification).
+- Live provider checks for v0.4.0. v0.3.0 was checked against Groq and a local HTTP application only. Claude, OpenAI-compatible endpoints and Ollama have never passed a live check. See the [provider matrix](docs/releases/v0.3-evidence.md#live-provider-verification).
 - External pilot evidence. No third-party repository has yet run a sustained release gate.
-
-See the [v0.2 implementation plan](docs/V0.2_IMPLEMENTATION_PLAN.md) and the [release readiness plan](docs/RELEASE_READY_IMPROVEMENT_PLAN.md) for the full roadmap.
 
 ## Install
 
 ### Release Archives
 
-Download a versioned archive from [GitHub Releases](https://github.com/Nobi004/driftgate/releases). The latest published release is **v0.2.0**, verified by native execution on Linux amd64/arm64, macOS amd64/arm64, and Windows amd64. Choose the OS/architecture listed as verified in its release notes.
+Download a versioned archive from [GitHub Releases](https://github.com/Nobi004/driftgate/releases). The latest release is **v0.2.0**, with archives for Linux and macOS (amd64 and arm64) and Windows (amd64). This README describes v0.4.0, which is not released yet, so [build from source](#build-from-source) to follow it.
 
 Archives contain `driftgate` (`driftgate.exe` on Windows) and `LICENSE`; no Go runtime is required. Download the matching `SHA256SUMS` from the same release. On Linux, use `sha256sum --ignore-missing -c SHA256SUMS`; on macOS compare `shasum -a 256 ARCHIVE` with its entry; on Windows compare `Get-FileHash ARCHIVE -Algorithm SHA256` with its entry. Stop if they differ. Checksums detect corruption; obtain both files from the trusted release page.
 
@@ -80,10 +90,10 @@ go build -o driftgate.exe .
 ### With Go
 
 ```bash
-go install github.com/nobi004/driftgate@latest
+go install github.com/nobi004/driftgate@v0.4.0
 ```
 
-During active development, building from the repository is the most reliable way to test the latest code.
+This works once v0.4.0 is released. Until then, `@latest` installs v0.2.0, which does not match this README.
 
 ## Quick Start
 
@@ -134,14 +144,13 @@ driftgate run .driftgate/suite.yaml --output artifacts/run.json
 Example output:
 
 ```text
-OK: .driftgate/suite.yaml has 2 selected test(s), 0 skipped
+OK: .driftgate/suite.yaml has 1 selected test(s), 0 skipped
 ```
 
 ```text
 ✓ example test [smoke] (0.52s)
-✓ math test [regression] (0.50s)
 
-→ 2/2 passed
+→ 1/1 passed
 ```
 
 ## Commands
@@ -297,7 +306,9 @@ Examples:
 - [classification-suite.yaml](docs/examples/classification-suite.yaml)
 - [extraction-suite.yaml](docs/examples/extraction-suite.yaml)
 - [http-application-suite.yaml](docs/examples/http-application-suite.yaml)
-- [Migration guide](docs/MIGRATION_V0.2.md)
+- [request-shape-suite.yaml](docs/examples/request-shape-suite.yaml)
+- [Moving to v0.4.0](docs/MIGRATION_V0.4.md)
+- [Moving to v0.2](docs/MIGRATION_V0.2.md)
 - [Release checklist](docs/RELEASE_CHECKLIST.md)
 - [v0.3.0 release evidence](docs/releases/v0.3-evidence.md)
 - [v0.3.0 release notes](docs/releases/v0.3-release-notes.md)
@@ -343,7 +354,7 @@ tests:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `version` | New suites | Use `1` for the v0.2 suite schema. |
+| `version` | New suites | Always `1`. |
 | `suite_id` | New suites | Stable suite identity, 1-100 ASCII letters, digits, `.`, `_`, or `-`. |
 | `provider` | Yes | One of `groq`, `anthropic`, `ollama`, `openai-compatible`, or `http`. |
 | `model` | Yes, except `http` | Provider model name. No default model is assumed for new suites. |
@@ -513,8 +524,10 @@ driftgate run --provider groq --model openai/gpt-oss-20b
 
 ```bash
 export ANTHROPIC_API_KEY=sk-ant-your-key-here
-driftgate run --provider anthropic --model claude-haiku-4-5-20251001
+driftgate run --provider anthropic --model claude-haiku-5-5
 ```
+
+Leave `request.temperature` out for current Claude models; they reject it.
 
 ### Ollama
 
@@ -529,7 +542,7 @@ Use a model that is installed locally on your machine.
 
 ```bash
 export OPENAI_API_KEY=sk-your-key-here
-driftgate run --provider openai-compatible --model gpt-4.1-mini --base-url https://api.openai.com/v1
+driftgate run --provider openai-compatible --model gpt-6-luna --base-url https://api.openai.com/v1
 ```
 
 Loopback endpoints can be used without an API key for local compatible servers.
@@ -552,14 +565,22 @@ http:
   url: http://localhost:3000/api/ai
   headers:
     Authorization:
-      env: APP_API_TOKEN
+      env: DRIFTGATE_APP_TOKEN
       prefix: "Bearer "
   body:
     prompt: "{{.Prompt}}"
   response_pointer: /text
 ```
 
-HTTP URLs must be HTTPS unless they point at loopback. Redirects are disabled, request bodies are JSON, response pointers use JSON Pointer, and the selected response value must be a string.
+HTTP URLs must be HTTPS unless they point at loopback. Redirects are disabled, request bodies are JSON, and response pointers use JSON Pointer. The selected value may be any JSON value.
+
+A header may read a variable whose name starts with `DRIFTGATE_`. To read any
+other variable, name it on both commands:
+
+```bash
+driftgate validate .driftgate/suite.yaml --allow-header-env APP_API_TOKEN
+driftgate run .driftgate/suite.yaml --allow-header-env APP_API_TOKEN
+```
 
 ### Credential and endpoint rules
 
@@ -617,12 +638,14 @@ permissions:
 
 jobs:
   gate:
+    # A pull request from a fork gets no secrets, so the gate cannot run there.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: Nobi004/driftgate@v0.2.0
+      - uses: Nobi004/driftgate@v0.4.0
         with:
-          version: v0.2.0
+          version: v0.4.0
           suite: .driftgate/suite.yaml
           baseline: .driftgate/baseline.json
           provider-key-env: GROQ_API_KEY
@@ -630,11 +653,11 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
 ```
 
-Pin `version` to an exact published release such as `v0.2.0`. The action refuses a branch name or a moving tag, and it fails the job when the downloaded archive does not match the published checksum.
+This works once v0.4.0 is released; v0.2.0 does not contain the action. Pin both the action and `version` to the same exact release. The action refuses a branch name or a moving tag, and it fails the job when the downloaded archive does not match the published checksum.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
-| `version` | — | Exact release to install, for example `v0.2.0`. Required. |
+| `version` | — | Exact release to install, for example `v0.4.0`. Required. |
 | `suite` | `.driftgate/suite.yaml` | Suite YAML to run. |
 | `baseline` | — | Accepted baseline JSON to compare against. Empty skips the comparison. |
 | `artifact-dir` | `artifacts` | Directory the run and comparison artifacts are written to. |
@@ -650,17 +673,29 @@ Outputs are `verdict` (`pass`, `fail`, `error`, or `canceled`), `exit-code`, `ru
 
 The action exits with the gate's own exit code, so an assertion failure, an incompatible baseline, and a provider error all fail the job. Uploading reports does not turn a failed gate green, and the action never accepts a candidate as the baseline.
 
-For pull requests from untrusted contributors, omit both key inputs and run offline validation or local fixtures instead. Do not use `pull_request_target` to run pull request code with secrets. Require review for suite, policy, and baseline changes.
+### Pull requests from forks
+
+GitHub does not give repository secrets to a pull request from a fork, so the
+gate cannot call a hosted model there. The `if` line in the example skips the
+job for forks. GitHub counts a skipped job as passed, even when the check is
+required, so **a fork's pull request can be merged without the gate**.
+
+For a repository that takes pull requests from forks:
+
+- run `driftgate validate` on the pull request; it needs no key
+- run the gate on `main` after the merge
+
+Do not use `pull_request_target` to run pull request code with secrets. Require review for suite, policy, and baseline changes.
 
 ## CI Example
 
-Current minimal GitHub Actions example:
+This example installs with Go instead of the action:
 
 ```yaml
 name: Driftgate
 on:
   push:
-  pull_request:
+    branches: [main]
 
 jobs:
   driftgate:
@@ -670,7 +705,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.4'
-      - run: go install github.com/nobi004/driftgate@latest
+      - run: go install github.com/nobi004/driftgate@v0.4.0
       - run: driftgate validate .driftgate/suite.yaml
       - run: driftgate run .driftgate/suite.yaml --tag smoke --output artifacts/run.json --junit artifacts/junit.xml --compare .driftgate/baseline.json
         env:
@@ -679,7 +714,7 @@ jobs:
 
 This example assumes `.driftgate/baseline.json` has already been accepted and committed.
 
-The source-build example above is for development. For release use, follow the [pinned-binary CI quickstart](docs/CI_QUICKSTART.md); it retains failing exit codes and uploads reports on failure. Keep baseline and policy changes review-controlled. Never automatically accept a candidate as the baseline in CI.
+To check the download before using it, follow the [pinned-binary CI quickstart](docs/CI_QUICKSTART.md); it retains failing exit codes and uploads reports on failure. Keep baseline and policy changes review-controlled. Never automatically accept a candidate as the baseline in CI.
 
 ## Troubleshooting
 
@@ -730,70 +765,20 @@ go test ./...
 ```text
 driftgate/
 ├── main.go
-├── cmd/
-│   ├── cmd.go
-│   ├── init.go
-│   ├── init_test.go
-│   ├── root.go
-│   ├── run.go
-│   ├── validate.go
-│   └── version.go
-├── internal/
-│   ├── assertion/
-│   ├── baseline/
-│   ├── config/
-│   ├── provider/
-│   ├── report/
-│   └── runner/
-├── docs/
-│   ├── DG03_DG07_IMPLEMENTATION_PLAN.md
-│   ├── DG08_DG11_COMPLETION_PLAN.md
-│   ├── MIGRATION_V0.2.md
-│   ├── RELEASE_CHECKLIST.md
-│   ├── RELEASE_READINESS_V0.3.md
-│   ├── examples/
-│   ├── releases/
-│   │   ├── v0.2-evidence.md
-│   │   ├── v0.2-release-notes.md
-│   │   ├── v0.3-evidence.md
-│   │   └── v0.3-release-notes.md
-│   ├── schemas/
-│   └── V0.2_IMPLEMENTATION_PLAN.md
-├── demo/
-│   └── suite.yaml
-├── action.yml
-├── action/
-│   ├── install.sh
-│   ├── run.sh
-│   └── test/
-│       ├── install_test.sh
-│       └── run_test.sh
-├── scripts/
-│   ├── package-release.ps1
-│   └── release-check.ps1
-├── go.mod
-├── go.sum
-├── LICENSE
-└── README.md
+├── cmd/          commands
+├── internal/     assertions, baselines, configuration, providers, reports, runner
+├── e2e/          tests that run the built program
+├── action.yml    GitHub Action
+├── action/       Action scripts and their tests
+├── demo/         demo suites
+├── docs/         guides, example suites, schemas, release records
+└── scripts/      release scripts
 ```
 
 ## Roadmap
 
-The immediate engineering sequence is:
-
-1. DG-01: strict validation, safe init, correct config precedence. Status: implemented.
-2. DG-02: versioned result schema, statuses, and full exit-code mapping. Status: implemented.
-3. DG-03: six assertion types. Status: implemented.
-4. DG-04: compatible chat and HTTP application providers. Status: implemented.
-5. DG-05: bounded retries, cancellation, and stronger runner limits. Status: implemented.
-6. DG-06: JSON, JUnit, Markdown, and privacy-safe reports. Status: implemented.
-7. DG-07: explicit baseline accept and compare. Status: implemented.
-8. DG-08: examples, migration docs, and README release polish. Status: implemented.
-9. DG-11: offline recorded demo. Status: implemented.
-10. DG-09: packaging, OS checks, and release scaffolding. Status: implemented; v0.2.0 published with native execution verified on all five targets.
-11. DG-10: live provider verification and pilot fixes. Status: external sign-off required.
-
-See [completion plan](docs/DG08_DG11_COMPLETION_PLAN.md) and [release checklist](docs/RELEASE_CHECKLIST.md) for the remaining public-launch gates.
+Next is v0.4.0. It still needs live provider checks and a new release candidate;
+see the [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## License
 
