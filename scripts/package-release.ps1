@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
-$oldBinary = $env:BASEPLUMB_TEST_BINARY
+$oldBinary = $env:DRIFTGATE_TEST_BINARY
 $oldCGO = $env:CGO_ENABLED
 try {
   function Invoke-Checked {
@@ -17,7 +17,7 @@ try {
   $targetOS = go env GOOS
   $targetArch = go env GOARCH
   if ($targetOS -ne (go env GOHOSTOS) -or $targetArch -ne (go env GOHOSTARCH)) { throw 'Packaging requires native execution on the target OS/architecture' }
-  $name = "baseplumb-$Version-$targetOS-$targetArch"
+  $name = "driftgate-$Version-$targetOS-$targetArch"
   $dir = Join-Path $OutputDir $name
   if (Test-Path -LiteralPath $dir) { throw "Refusing to overwrite $dir" }
   New-Item -ItemType Directory -Path $dir | Out-Null
@@ -25,7 +25,7 @@ try {
   $stage = Join-Path $dir 'stage'
   $extract = Join-Path $dir 'verified'
   New-Item -ItemType Directory -Path $stage,$extract | Out-Null
-  $binaryName = if ($targetOS -eq 'windows') { 'baseplumb.exe' } else { 'baseplumb' }
+  $binaryName = if ($targetOS -eq 'windows') { 'driftgate.exe' } else { 'driftgate' }
   $date = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
   $sourceFiles = @(Get-Item main.go,go.mod,go.sum) + @(Get-ChildItem cmd,internal -Recurse -Filter '*.go')
   $sourceLines = $sourceFiles | Sort-Object FullName | ForEach-Object {
@@ -35,7 +35,7 @@ try {
   $sourceLines | Set-Content -LiteralPath (Join-Path $dir 'source-manifest.txt') -Encoding ascii
   $sourceDigest = (Get-FileHash -LiteralPath (Join-Path $dir 'source-manifest.txt') -Algorithm SHA256).Hash.ToLowerInvariant()
   $env:CGO_ENABLED = '0'
-  $flags = "-X github.com/nobi004/baseplumb/cmd.version=$Version -X github.com/nobi004/baseplumb/cmd.commit=$Commit -X github.com/nobi004/baseplumb/cmd.date=$date"
+  $flags = "-X github.com/nobi004/driftgate/cmd.version=$Version -X github.com/nobi004/driftgate/cmd.commit=$Commit -X github.com/nobi004/driftgate/cmd.date=$date"
   Invoke-Checked { go build -buildvcs=false -trimpath -ldflags $flags -o (Join-Path $stage $binaryName) . }
   Copy-Item -LiteralPath LICENSE -Destination $stage
   if ($targetOS -eq 'windows') {
@@ -47,8 +47,8 @@ try {
     Invoke-Checked { tar -czf $archive -C $stage $binaryName LICENSE }
     Invoke-Checked { tar -xzf $archive -C $extract }
   }
-  $env:BASEPLUMB_TEST_BINARY = Join-Path $extract $binaryName
-  $metadata = & $env:BASEPLUMB_TEST_BINARY version
+  $env:DRIFTGATE_TEST_BINARY = Join-Path $extract $binaryName
+  $metadata = & $env:DRIFTGATE_TEST_BINARY version
   if ($LASTEXITCODE -ne 0 -or ($metadata -join ' ') -notmatch [regex]::Escape($Version) -or ($metadata -join ' ') -notmatch [regex]::Escape($Commit)) { throw 'Packaged binary metadata mismatch' }
   Invoke-Checked { go test -count=1 -timeout 120s -v ./e2e }
   $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -61,7 +61,7 @@ try {
   } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dir "evidence-$targetOS-$targetArch.json") -Encoding ascii
   Write-Host "Verified native package: $archive"
 } finally {
-  $env:BASEPLUMB_TEST_BINARY = $oldBinary
+  $env:DRIFTGATE_TEST_BINARY = $oldBinary
   $env:CGO_ENABLED = $oldCGO
   Pop-Location
 }

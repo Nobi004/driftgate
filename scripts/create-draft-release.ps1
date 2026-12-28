@@ -10,13 +10,13 @@ $ErrorActionPreference = 'Stop'
 # An empty token would otherwise surface as an opaque parameter binding error.
 if (-not $Token) { throw 'A release token is required. Pass -Token with a non-empty value.' }
 
-if (-not $Title) { $Title = "Baseplumb $Tag" }
+if (-not $Title) { $Title = "DriftGate $Tag" }
 
 $headers = @{
   'Authorization' = "Bearer $Token"
   'Accept'        = 'application/vnd.github+json'
   'X-GitHub-Api-Version' = '2022-11-28'
-  'User-Agent'    = 'baseplumb-release'
+  'User-Agent'    = 'driftgate-release'
 }
 
 if (-not (Test-Path -LiteralPath $NotesFile)) { throw "Release notes not found: $NotesFile" }
@@ -46,7 +46,7 @@ foreach ($asset in $assets) {
   $uploadHeaders = @{
     'Authorization' = "Bearer $Token"
     'Content-Type'  = 'application/octet-stream'
-    'User-Agent'    = 'baseplumb-release'
+    'User-Agent'    = 'driftgate-release'
   }
   $uploaded = Invoke-RestMethod -Method Post -Uri $uploadUri -Headers $uploadHeaders -Body $bytes
   Write-Host "uploaded $($uploaded.name) ($($uploaded.size) bytes)"

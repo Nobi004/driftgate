@@ -1,16 +1,16 @@
-# CI with a Pinned Baseplumb Release
+# CI with a Pinned DriftGate Release
 
-Use this recipe after the selected release assets are published and verified. `v0.4.0` below is an example, not a claim that it is published. Replace it with the reviewed published version and commit that choice. Releases before v0.4.0 use the DriftGate name, so this recipe does not work with them.
+Use this recipe after the selected release assets are published and verified. `v0.2.0-rc.1` below is an example candidate name, not a claim that it exists remotely. Replace it with the reviewed published version and commit that choice.
 
 First run a representative suite locally and accept its passing live artifact:
 
 ```bash
-baseplumb validate .baseplumb/suite.yaml
-baseplumb run .baseplumb/suite.yaml --output artifacts/initial.json
-baseplumb baseline accept artifacts/initial.json --path .baseplumb/baseline.json
+driftgate validate .driftgate/suite.yaml
+driftgate run .driftgate/suite.yaml --output artifacts/initial.json
+driftgate baseline accept artifacts/initial.json --path .driftgate/baseline.json
 ```
 
-Review and commit the suite and baseline. This repository ignores `.baseplumb/` by default; use a tracked project-specific location or deliberately adjust that ignore rule. Treat assertions, policies, and baselines as reviewed release configuration. A failing candidate must never approve itself.
+Review and commit the suite and baseline. This repository ignores `.driftgate/` by default; use a tracked project-specific location or deliberately adjust that ignore rule. Treat assertions, policies, and baselines as reviewed release configuration. A failing candidate must never approve itself.
 
 Example for trusted main-branch code against your HTTPS application endpoint:
 
@@ -27,32 +27,32 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      BASEPLUMB_VERSION: v0.4.0
-      BASEPLUMB_NO_ENV_FILE: "1" # read settings from the workflow only
+      DRIFTGATE_VERSION: v0.2.0-rc.1
+      DRIFTGATE_NO_ENV_FILE: "1" # v0.4.0 and later: read settings from the workflow only
     steps:
       - uses: actions/checkout@v4
       - name: Install reviewed release
         shell: bash
         run: |
           set -euo pipefail
-          asset="baseplumb-${BASEPLUMB_VERSION}-linux-amd64.tar.gz"
-          base="https://github.com/nobi004/baseplumb/releases/download/${BASEPLUMB_VERSION}"
-          mkdir -p "$RUNNER_TEMP/baseplumb"
-          cd "$RUNNER_TEMP/baseplumb"
+          asset="driftgate-${DRIFTGATE_VERSION}-linux-amd64.tar.gz"
+          base="https://github.com/nobi004/driftgate/releases/download/${DRIFTGATE_VERSION}"
+          mkdir -p "$RUNNER_TEMP/driftgate"
+          cd "$RUNNER_TEMP/driftgate"
           curl --fail --location --proto '=https' --tlsv1.2 "$base/$asset" -o "$asset"
           curl --fail --location --proto '=https' --tlsv1.2 "$base/SHA256SUMS" -o SHA256SUMS
           awk -v asset="$asset" '$2 == asset {print}' SHA256SUMS > selected.sha256
           test "$(wc -l < selected.sha256)" -eq 1
           sha256sum -c selected.sha256
           tar -xzf "$asset"
-          ./baseplumb version
-          echo "$RUNNER_TEMP/baseplumb" >> "$GITHUB_PATH"
+          ./driftgate version
+          echo "$RUNNER_TEMP/driftgate" >> "$GITHUB_PATH"
       - name: Validate offline
-        run: baseplumb validate .baseplumb/suite.yaml
+        run: driftgate validate .driftgate/suite.yaml
       - name: Gate candidate
         run: >-
-          baseplumb run .baseplumb/suite.yaml
-          --compare .baseplumb/baseline.json
+          driftgate run .driftgate/suite.yaml
+          --compare .driftgate/baseline.json
           --output artifacts/run.json
           --markdown artifacts/run.md
           --junit artifacts/junit.xml
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: baseplumb-reports
+          name: driftgate-reports
           path: artifacts/
           if-no-files-found: warn
           retention-days: 7

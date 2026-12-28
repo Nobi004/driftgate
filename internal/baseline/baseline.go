@@ -12,8 +12,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/nobi004/baseplumb/internal/jsonutil"
-	"github.com/nobi004/baseplumb/internal/result"
+	"github.com/nobi004/driftgate/internal/jsonutil"
+	"github.com/nobi004/driftgate/internal/result"
 )
 
 const (
@@ -32,7 +32,7 @@ type CompareOptions struct {
 // CompareContract checks whether a candidate suite is still compatible with an
 // accepted baseline, ignoring execution outcomes.
 //
-// This is used for the pre-flight check in `baseplumb run --compare`, where
+// This is used for the pre-flight check in `driftgate run --compare`, where
 // the candidate has not been executed yet. Comparing a not-yet-executed
 // candidate through Compare would report every case as an execution error,
 // because a planned case has no samples and therefore no observed outcome.
@@ -341,7 +341,7 @@ func writeArtifact(path string, value any, force bool) error {
 		_, err = file.Write(data)
 		return err
 	}
-	file, err := os.CreateTemp(dir, ".baseplumb-artifact-*")
+	file, err := os.CreateTemp(dir, ".driftgate-artifact-*")
 	if err != nil {
 		return err
 	}

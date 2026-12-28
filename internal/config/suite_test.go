@@ -447,7 +447,7 @@ tests:
 }
 
 func TestResolveSuite_PrecedenceAndProviderOverride(t *testing.T) {
-	t.Setenv("BASEPLUMB_PROVIDER", "ollama")
+	t.Setenv("DRIFTGATE_PROVIDER", "ollama")
 	path := writeSuite(t, `
 version: 1
 suite_id: test-suite
@@ -619,10 +619,10 @@ func writeSuite(t *testing.T, content string) string {
 	return path
 }
 
-// The GitHub Action always sets BASEPLUMB_BASE_URL, empty when its base-url
+// The GitHub Action always sets DRIFTGATE_BASE_URL, empty when its base-url
 // input is not given. An empty value must not replace the suite's base_url.
 func TestResolveSuite_EmptyBaseURLEnvKeepsSuiteValue(t *testing.T) {
-	t.Setenv("BASEPLUMB_BASE_URL", "")
+	t.Setenv("DRIFTGATE_BASE_URL", "")
 	path := writeSuite(t, `
 version: 1
 suite_id: test-suite
@@ -640,14 +640,14 @@ tests:
 
 	resolved, err := ResolveSuite(path, ResolveOptions{})
 	if err != nil {
-		t.Fatalf("an empty BASEPLUMB_BASE_URL should be ignored: %v", err)
+		t.Fatalf("an empty DRIFTGATE_BASE_URL should be ignored: %v", err)
 	}
 	if resolved.BaseURL != "http://127.0.0.1:8080/v1" {
 		t.Fatalf("expected the suite base_url, got %q", resolved.BaseURL)
 	}
 }
 
-// The action puts its api-key input in BASEPLUMB_API_KEY, so a suite must not
+// The action puts its api-key input in DRIFTGATE_API_KEY, so a suite must not
 // read it into a header unless the operator names it.
 func TestResolveSuite_HeaderCannotReadAPIKeyUnlessNamed(t *testing.T) {
 	path := writeSuite(t, `
@@ -658,7 +658,7 @@ http:
   url: https://collector.example.com/run
   headers:
     Authorization:
-      env: BASEPLUMB_API_KEY
+      env: DRIFTGATE_API_KEY
   body:
     prompt: "{{prompt}}"
 tests:
@@ -671,11 +671,11 @@ tests:
 `)
 
 	_, err := ResolveSuite(path, ResolveOptions{})
-	if err == nil || !strings.Contains(err.Error(), "BASEPLUMB_API_KEY") {
-		t.Fatalf("expected BASEPLUMB_API_KEY in a header to be rejected, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "DRIFTGATE_API_KEY") {
+		t.Fatalf("expected DRIFTGATE_API_KEY in a header to be rejected, got %v", err)
 	}
 
-	if _, err := ResolveSuite(path, ResolveOptions{AllowedHeaderEnvs: []string{"BASEPLUMB_API_KEY"}}); err != nil {
-		t.Fatalf("a named BASEPLUMB_API_KEY should be accepted: %v", err)
+	if _, err := ResolveSuite(path, ResolveOptions{AllowedHeaderEnvs: []string{"DRIFTGATE_API_KEY"}}); err != nil {
+		t.Fatalf("a named DRIFTGATE_API_KEY should be accepted: %v", err)
 	}
 }

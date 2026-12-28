@@ -103,9 +103,9 @@ func ValidateProviderBaseURL(providerName, rawURL string, allowCustomEndpoint bo
 // A suite is a file in the repository, so anyone who can open a pull request
 // can name any environment variable on the runner. Without this rule a suite
 // could send a CI secret to its own endpoint. Only variables the operator
-// named explicitly, or variables in the Baseplumb namespace, are allowed.
+// named explicitly, or variables in the Driftgate namespace, are allowed.
 //
-// BASEPLUMB_API_KEY is the exception to the namespace rule. The GitHub Action
+// DRIFTGATE_API_KEY is the exception to the namespace rule. The GitHub Action
 // puts its api-key input there, so a suite that could read it would send the
 // provider key to any host it names. It must be named explicitly.
 func IsAllowedHeaderEnv(envName string, allowed []string) bool {
@@ -114,8 +114,8 @@ func IsAllowedHeaderEnv(envName string, allowed []string) bool {
 			return true
 		}
 	}
-	if envName == "BASEPLUMB_API_KEY" {
+	if envName == "DRIFTGATE_API_KEY" {
 		return false
 	}
-	return strings.HasPrefix(envName, "BASEPLUMB_")
+	return strings.HasPrefix(envName, "DRIFTGATE_")
 }

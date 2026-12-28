@@ -21,15 +21,15 @@ import (
 var binary string
 
 func TestMain(m *testing.M) {
-	binary = os.Getenv("BASEPLUMB_TEST_BINARY")
+	binary = os.Getenv("DRIFTGATE_TEST_BINARY")
 	cleanup := func() {}
 	if binary == "" {
-		dir, err := os.MkdirTemp("", "baseplumb-e2e-")
+		dir, err := os.MkdirTemp("", "driftgate-e2e-")
 		if err != nil {
 			panic(err)
 		}
 		cleanup = func() { os.RemoveAll(dir) }
-		binary = filepath.Join(dir, "baseplumb")
+		binary = filepath.Join(dir, "driftgate")
 		if runtime.GOOS == "windows" {
 			binary += ".exe"
 		}
@@ -57,7 +57,7 @@ func command(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	for _, entry := range os.Environ() {
 		name, _, _ := strings.Cut(entry, "=")
 		upper := strings.ToUpper(name)
-		if !strings.HasPrefix(upper, "BASEPLUMB_") && !strings.HasPrefix(upper, "DRIFTGATE_") && !strings.HasSuffix(upper, "API_KEY") {
+		if !strings.HasPrefix(upper, "DRIFTGATE_") && !strings.HasSuffix(upper, "API_KEY") {
 			c.Env = append(c.Env, entry)
 		}
 	}

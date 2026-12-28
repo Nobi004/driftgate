@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nobi004/baseplumb/internal/config"
+	"github.com/nobi004/driftgate/internal/config"
 )
 
 func TestRunArtifactContractAndValidation(t *testing.T) {

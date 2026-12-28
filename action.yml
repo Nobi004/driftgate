@@ -1,6 +1,6 @@
-name: Baseplumb
+name: DriftGate
 description: Assert AI output contracts in CI and block a merge when the behaviour regresses.
-author: Baseplumb
+author: DriftGate
 
 branding:
   icon: shield
@@ -9,13 +9,13 @@ branding:
 inputs:
   version:
     description: >-
-      The released Baseplumb version to use, for example v0.4.0. Pin an exact
+      The released DriftGate version to use, for example v0.2.0. Pin an exact
       release. Do not use a branch or a moving tag.
     required: true
   suite:
     description: Path to the suite YAML file.
     required: true
-    default: .baseplumb/suite.yaml
+    default: .driftgate/suite.yaml
   baseline:
     description: Path to the accepted baseline JSON to compare against. Leave empty to skip comparison.
     required: false
@@ -29,7 +29,7 @@ inputs:
     required: false
     default: ""
   extra-args:
-    description: Additional arguments passed to baseplumb run.
+    description: Additional arguments passed to driftgate run.
     required: false
     default: ""
   comment:
@@ -72,7 +72,7 @@ outputs:
     description: The run verdict, pass or fail.
     value: ${{ steps.run.outputs.verdict }}
   exit-code:
-    description: The exit code returned by baseplumb run.
+    description: The exit code returned by driftgate run.
     value: ${{ steps.run.outputs.exit-code }}
   run-artifact:
     description: Path to the JSON run artifact.
@@ -88,37 +88,37 @@ runs:
       id: install
       shell: bash
       env:
-        BASEPLUMB_VERSION: ${{ inputs.version }}
+        DRIFTGATE_VERSION: ${{ inputs.version }}
       run: "${{ github.action_path }}/action/install.sh"
 
     - name: Validate suite offline
       shell: bash
       env:
-        BASEPLUMB_SUITE: ${{ inputs.suite }}
-        BASEPLUMB_NO_ENV_FILE: "1"
-      run: baseplumb validate "$BASEPLUMB_SUITE"
+        DRIFTGATE_SUITE: ${{ inputs.suite }}
+        DRIFTGATE_NO_ENV_FILE: "1"
+      run: driftgate validate "$DRIFTGATE_SUITE"
 
     - name: Gate candidate
       id: run
       shell: bash
       env:
-        BASEPLUMB_VERSION: ${{ inputs.version }}
-        BASEPLUMB_SUITE: ${{ inputs.suite }}
-        BASEPLUMB_BASELINE: ${{ inputs.baseline }}
-        BASEPLUMB_ARTIFACT_DIR: ${{ inputs.artifact-dir }}
-        BASEPLUMB_TAG: ${{ inputs.tag }}
-        BASEPLUMB_EXTRA_ARGS: ${{ inputs.extra-args }}
-        BASEPLUMB_API_KEY: ${{ inputs.api-key }}
-        BASEPLUMB_PROVIDER_KEY_ENV: ${{ inputs.provider-key-env }}
-        BASEPLUMB_BASE_URL: ${{ inputs.base-url }}
-        BASEPLUMB_ALLOWED_HEADER_ENVS: ${{ inputs.allow-header-env }}
+        DRIFTGATE_VERSION: ${{ inputs.version }}
+        DRIFTGATE_SUITE: ${{ inputs.suite }}
+        DRIFTGATE_BASELINE: ${{ inputs.baseline }}
+        DRIFTGATE_ARTIFACT_DIR: ${{ inputs.artifact-dir }}
+        DRIFTGATE_TAG: ${{ inputs.tag }}
+        DRIFTGATE_EXTRA_ARGS: ${{ inputs.extra-args }}
+        DRIFTGATE_API_KEY: ${{ inputs.api-key }}
+        DRIFTGATE_PROVIDER_KEY_ENV: ${{ inputs.provider-key-env }}
+        DRIFTGATE_BASE_URL: ${{ inputs.base-url }}
+        DRIFTGATE_ALLOWED_HEADER_ENVS: ${{ inputs.allow-header-env }}
       run: "${{ github.action_path }}/action/run.sh"
 
     - name: Upload reports
       if: always()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
-        name: baseplumb-reports
+        name: driftgate-reports
         path: ${{ inputs.artifact-dir }}
         if-no-files-found: warn
         retention-days: 7
@@ -130,14 +130,14 @@ runs:
       continue-on-error: true
       uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
       env:
-        BASEPLUMB_ARTIFACT_DIR: ${{ inputs.artifact-dir }}
+        DRIFTGATE_ARTIFACT_DIR: ${{ inputs.artifact-dir }}
       with:
         script: |
           const fs = require('fs');
-          const dir = process.env.BASEPLUMB_ARTIFACT_DIR || 'artifacts';
+          const dir = process.env.DRIFTGATE_ARTIFACT_DIR || 'artifacts';
           // The artifact directory is written by the gate step into its own
           // workspace, so the step needs it in its own environment.
-          let body = '## Baseplumb\n\n';
+          let body = '## DriftGate\n\n';
           try {
             const comparison = JSON.parse(fs.readFileSync(`${dir}/comparison.json`, 'utf8'));
             body += `Comparison: **${comparison.status}**\n\n`;
@@ -163,7 +163,7 @@ runs:
           }
           const { owner, repo } = context.repo;
           const issue_number = context.issue.number;
-          const marker = '<!-- baseplumb-report -->';
+          const marker = '<!-- driftgate-report -->';
           let previous = null;
           for (let page = 1; page <= 10 && !previous; page++) {
             const existing = await github.rest.issues.listComments({

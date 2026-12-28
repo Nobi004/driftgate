@@ -5,11 +5,11 @@ import (
 )
 
 var rootCmd = &cobra.Command{
-	Use:           "baseplumb",
-	Short:         "Baseplumb tests expected AI outputs",
+	Use:           "driftgate",
+	Short:         "Driftgate tests expected AI outputs",
 	SilenceUsage:  true,
 	SilenceErrors: true,
-	Long: `Baseplumb runs expected-output checks for AI applications
+	Long: `Driftgate runs expected-output checks for AI applications
 from YAML suites and reports clear pass/fail results for CI.`,
 }
 

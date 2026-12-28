@@ -43,7 +43,7 @@ function Invoke-ExpectExit {
 
 Invoke-Checked { go test -count=1 -timeout 120s ./... }
 Invoke-Checked { go vet ./... }
-$binaryName = if ((go env GOOS) -eq 'windows') { 'baseplumb.exe' } else { 'baseplumb' }
+$binaryName = if ((go env GOOS) -eq 'windows') { 'driftgate.exe' } else { 'driftgate' }
 $bin = Join-Path $OutputDir $binaryName
 $binPath = $bin
 Invoke-Checked { go build -buildvcs=false -o $binPath . }

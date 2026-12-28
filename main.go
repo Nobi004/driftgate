@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/nobi004/baseplumb/cmd"
+	"github.com/nobi004/driftgate/cmd"
 )
 
 func main() {

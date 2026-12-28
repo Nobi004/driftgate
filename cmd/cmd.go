@@ -8,7 +8,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/nobi004/baseplumb/internal/config"
+	"github.com/nobi004/driftgate/internal/config"
 )
 
 type RuntimeError struct {
@@ -24,7 +24,7 @@ func (e RuntimeError) Unwrap() error {
 	return e.Err
 }
 
-// Execute is the entry point for the baseplumb application
+// Execute is the entry point for the driftgate application
 func Execute() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

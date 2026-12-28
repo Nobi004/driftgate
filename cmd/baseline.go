@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"os"
 
-	baselinepkg "github.com/nobi004/baseplumb/internal/baseline"
+	baselinepkg "github.com/nobi004/driftgate/internal/baseline"
 	"github.com/spf13/cobra"
 )
 
 var baselineCmd = &cobra.Command{
 	Use:   "baseline",
-	Short: "Manage accepted Baseplumb baselines",
+	Short: "Manage accepted DriftGate baselines",
 }
 
 var baselineAcceptCmd = &cobra.Command{
@@ -22,9 +22,6 @@ var baselineAcceptCmd = &cobra.Command{
 		path, _ := cmd.Flags().GetString("path")
 		force, _ := cmd.Flags().GetBool("force")
 		if err := validateOutputPaths(args, []string{path}); err != nil {
-			return RuntimeError{Code: 2, Err: err}
-		}
-		if err := checkRenamedFolder(args[0], path); err != nil {
 			return RuntimeError{Code: 2, Err: err}
 		}
 		run, err := baselinepkg.LoadArtifact(args[0])
@@ -47,6 +44,6 @@ var baselineAcceptCmd = &cobra.Command{
 func init() {
 	rootCmd.AddCommand(baselineCmd)
 	baselineCmd.AddCommand(baselineAcceptCmd)
-	baselineAcceptCmd.Flags().String("path", ".baseplumb/baseline.json", "baseline artifact path")
+	baselineAcceptCmd.Flags().String("path", ".driftgate/baseline.json", "baseline artifact path")
 	baselineAcceptCmd.Flags().Bool("force", false, "replace an existing baseline artifact")
 }

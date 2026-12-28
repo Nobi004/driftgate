@@ -20,7 +20,7 @@ func Write(path string, write func(w io.Writer) error) error {
 		return fmt.Errorf("create output directory: %w", err)
 	}
 
-	file, err := os.CreateTemp(dir, ".baseplumb-*")
+	file, err := os.CreateTemp(dir, ".driftgate-*")
 	if err != nil {
 		return fmt.Errorf("create output: %w", err)
 	}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/nobi004/baseplumb/docs/schemas/baseline.schema.json",
-  "title": "Baseplumb baseline artifact",
+  "$id": "https://github.com/nobi004/driftgate/docs/schemas/baseline.schema.json",
+  "title": "Driftgate baseline artifact",
   "type": "object",
   "additionalProperties": true,
   "required": [

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nobi004/baseplumb/internal/config"
-	"github.com/nobi004/baseplumb/internal/provider"
-	"github.com/nobi004/baseplumb/internal/result"
+	"github.com/nobi004/driftgate/internal/config"
+	"github.com/nobi004/driftgate/internal/provider"
+	"github.com/nobi004/driftgate/internal/result"
 )
 
 type Runner struct {

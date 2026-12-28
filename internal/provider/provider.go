@@ -28,7 +28,7 @@ type Response struct {
 	Model     string
 }
 
-// RequestShape controls the payload Baseplumb sends to a provider. It exists so a
+// RequestShape controls the payload Driftgate sends to a provider. It exists so a
 // suite can reproduce the request the application under test actually makes,
 // rather than a fixed shape hardcoded per provider.
 type RequestShape struct {
@@ -79,7 +79,7 @@ type Config struct {
 	AllowCustomBaseURL bool
 
 	// AllowedHeaderEnvs names the environment variables a suite may read
-	// into an outbound request header. Variables in the BASEPLUMB_ namespace
+	// into an outbound request header. Variables in the DRIFTGATE_ namespace
 	// are always allowed.
 	AllowedHeaderEnvs []string
 }

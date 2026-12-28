@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/nobi004/baseplumb/internal/config"
-	"github.com/nobi004/baseplumb/internal/result"
+	"github.com/nobi004/driftgate/internal/config"
+	"github.com/nobi004/driftgate/internal/result"
 )
 
 type failingWriter struct{}

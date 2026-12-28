@@ -30,7 +30,7 @@ pass() {
   passed=$((passed + 1))
 }
 
-# Runs install.sh with the given BASEPLUMB_VERSION and captures the exit code.
+# Runs install.sh with the given DRIFTGATE_VERSION and captures the exit code.
 # The script fails before any network access when the version is rejected, so
 # these cases are safe to run offline.
 run_install() {
@@ -40,8 +40,8 @@ run_install() {
 
   ( cd "$case_dir" \
     && RUNNER_TEMP="$case_dir/runner" \
-       BASEPLUMB_VERSION="$version" \
-       BASEPLUMB_REPO="owner/repo-that-does-not-exist" \
+       DRIFTGATE_VERSION="$version" \
+       DRIFTGATE_REPO="owner/repo-that-does-not-exist" \
        bash "$install_script" > "$case_dir/stdout" 2> "$case_dir/stderr" )
   echo $? > "$case_dir/exit_code"
   echo "$case_dir"
@@ -78,25 +78,12 @@ test_accepts_exact_release_versions() {
   local name="install.sh accepts an exact release version"
   # A valid version proceeds past the pinning check and fails later on the
   # network fetch, which is a different exit code than the pinning refusal.
-  for version in "v0.4.0" "v1.0.0" "v0.4.0-rc.2" "v0.10.0"; do
+  for version in "v0.2.0" "v1.0.0" "v0.3.0-rc.1"; do
     local dir; dir="$(run_install "$version")"
     local code; code="$(cat "$dir/exit_code")"
 
     if [[ "$code" == "2" ]]; then
       fail "$name ($version was rejected by the pinning check)"; return
-    fi
-  done
-  pass "$name"
-}
-
-test_explains_releases_under_the_old_name() {
-  local name="install.sh explains a release published under the old name"
-  for version in "v0.2.0" "v0.3.0-rc.1" "v0.4.0-rc.1"; do
-    local dir; dir="$(run_install "$version")"
-    local code; code="$(cat "$dir/exit_code")"
-
-    if [[ "$code" != "2" ]] || ! grep -q "published as DriftGate" "$dir/stderr"; then
-      fail "$name ($version gave exit $code)"; return
     fi
   done
   pass "$name"
@@ -109,12 +96,12 @@ test_requires_a_version() {
 
   ( cd "$case_dir" \
     && RUNNER_TEMP="$case_dir/runner" \
-       env -u BASEPLUMB_VERSION \
+       env -u DRIFTGATE_VERSION \
        bash "$install_script" > "$case_dir/stdout" 2> "$case_dir/stderr" )
   local code=$?
 
   if [[ "$code" == "0" ]]; then fail "$name (exited 0)"; return; fi
-  if ! grep -q "BASEPLUMB_VERSION is required" "$case_dir/stderr"; then
+  if ! grep -q "DRIFTGATE_VERSION is required" "$case_dir/stderr"; then
     fail "$name (no diagnostic on stderr)"; return
   fi
   pass "$name"
@@ -123,7 +110,6 @@ test_requires_a_version() {
 test_rejects_branch_names
 test_rejects_malformed_versions
 test_accepts_exact_release_versions
-test_explains_releases_under_the_old_name
 test_requires_a_version
 
 echo

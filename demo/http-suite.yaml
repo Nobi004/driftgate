@@ -1,5 +1,5 @@
 version: 1
-suite_id: baseplumb-http-demo
+suite_id: driftgate-http-demo
 provider: http
 timeout: 5s
 concurrency: 2

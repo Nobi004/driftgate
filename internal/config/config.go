@@ -14,14 +14,14 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/nobi004/baseplumb/internal/assertion"
-	"github.com/nobi004/baseplumb/internal/endpoint"
-	"github.com/nobi004/baseplumb/internal/safefile"
+	"github.com/nobi004/driftgate/internal/assertion"
+	"github.com/nobi004/driftgate/internal/endpoint"
+	"github.com/nobi004/driftgate/internal/safefile"
 	"gopkg.in/yaml.v3"
 )
 
 const (
-	DefaultSuitePath   = ".baseplumb/suite.yaml"
+	DefaultSuitePath   = ".driftgate/suite.yaml"
 	DefaultTimeout     = 30 * time.Second
 	DefaultConcurrency = 5
 	DefaultRepeat      = 1
@@ -590,8 +590,8 @@ func resolveAPIKey(suite *Suite, providerName, baseURL string, providerExplicit,
 		return apiKey, envName, nil
 	}
 	if !providerExplicit {
-		if apiKey := os.Getenv("BASEPLUMB_API_KEY"); apiKey != "" {
-			return apiKey, "BASEPLUMB_API_KEY", nil
+		if apiKey := os.Getenv("DRIFTGATE_API_KEY"); apiKey != "" {
+			return apiKey, "DRIFTGATE_API_KEY", nil
 		}
 	}
 	// A local server usually has no key to check.
@@ -606,7 +606,7 @@ func resolveString(name, yamlValue, flagValue string, flagSet bool) (string, boo
 	if flagSet {
 		return flagValue, true
 	}
-	if envValue := os.Getenv("BASEPLUMB_" + name); envValue != "" {
+	if envValue := os.Getenv("DRIFTGATE_" + name); envValue != "" {
 		return envValue, true
 	}
 	return yamlValue, false
@@ -617,13 +617,13 @@ func resolveString(name, yamlValue, flagValue string, flagSet bool) (string, boo
 // environment variable or a .env file.
 //
 // An empty environment variable counts as unset. The GitHub Action always sets
-// BASEPLUMB_BASE_URL, empty when the base-url input is not given, and an empty
+// DRIFTGATE_BASE_URL, empty when the base-url input is not given, and an empty
 // value must not wipe out the base_url in the suite file.
 func resolveTrustedString(name, yamlValue, flagValue string, flagSet bool) (string, bool, bool) {
 	if flagSet {
 		return flagValue, true, true
 	}
-	if envValue := os.Getenv("BASEPLUMB_" + name); envValue != "" {
+	if envValue := os.Getenv("DRIFTGATE_" + name); envValue != "" {
 		return envValue, true, false
 	}
 	return yamlValue, false, false
@@ -634,7 +634,7 @@ func resolveInt(name string, yamlValue, flagValue int, flagSet bool, defaultValu
 		return flagValue
 	}
 	// An empty variable counts as unset, as it does for the text settings.
-	if envValue := os.Getenv("BASEPLUMB_" + name); envValue != "" {
+	if envValue := os.Getenv("DRIFTGATE_" + name); envValue != "" {
 		parsed, err := strconv.Atoi(envValue)
 		if err == nil {
 			return parsed
@@ -697,13 +697,8 @@ func validateHTTPConfig(cfg HTTPConfig, allowedHeaderEnvs []string) error {
 			return fmt.Errorf("http.headers.%s.env is required", name)
 		}
 		if !endpoint.IsAllowedHeaderEnv(header.Env, allowedHeaderEnvs) {
-			if suffix, old := strings.CutPrefix(header.Env, "DRIFTGATE_"); old {
-				return fmt.Errorf(
-					"http.headers.%s.env %q is not allowed; DriftGate was renamed to Baseplumb, so use BASEPLUMB_%s",
-					name, header.Env, suffix)
-			}
 			return fmt.Errorf(
-				"http.headers.%s.env %q is not allowed; name it with --allow-header-env or use a variable starting with BASEPLUMB_ (BASEPLUMB_API_KEY must always be named)",
+				"http.headers.%s.env %q is not allowed; name it with --allow-header-env or use a variable starting with DRIFTGATE_ (DRIFTGATE_API_KEY must always be named)",
 				name, header.Env)
 		}
 	}
