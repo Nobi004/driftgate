@@ -30,7 +30,7 @@ jobs:
       DRIFTGATE_VERSION: v0.4.0
       DRIFTGATE_NO_ENV_FILE: "1" # read settings from the workflow only
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install reviewed release
         shell: bash
         run: |
@@ -59,7 +59,7 @@ jobs:
           --compare-output artifacts/comparison.json
         env:
           DRIFTGATE_APP_TOKEN: ${{ secrets.APP_API_TOKEN }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: driftgate-reports

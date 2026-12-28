@@ -23,8 +23,8 @@ jobs:
         # tests both Mac architectures.
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-15-intel"]') }}
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
-      - uses: actions/setup-go@0c52d547c9bc32b1aa3301fd7a9cb496313a4491 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - run: go test -count=1 -timeout 120s ./...
@@ -43,8 +43,8 @@ jobs:
     name: Race
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
-      - uses: actions/setup-go@0c52d547c9bc32b1aa3301fd7a9cb496313a4491 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - run: go test -race -timeout 180s ./...
@@ -54,19 +54,62 @@ jobs:
     name: Action scripts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Test the release action shell scripts
         run: |
           bash action/test/run_test.sh
           bash action/test/install_test.sh
+
+  # Runs the action itself, with a published release and two gates at once.
+  action-gate:
+    timeout-minutes: 10
+    name: Action (${{ matrix.gate }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: [first, second]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start the test application
+        run: |
+          python3 action/test/server.py &
+          curl --silent --fail --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused http://localhost:18080
+      - uses: ./
+        id: gate
+        with:
+          version: v0.3.0-rc.1
+          suite: demo/http-suite.yaml
+          artifact-name: driftgate-reports-${{ matrix.gate }}
+          comment: 'false'
+      - name: Check the outputs
+        env:
+          VERDICT: ${{ steps.gate.outputs.verdict }}
+          RUN_ARTIFACT: ${{ steps.gate.outputs.run-artifact }}
+        run: test "$VERDICT" = pass && test -s "$RUN_ARTIFACT"
+
+  action-reports:
+    needs: action-gate
+    timeout-minutes: 5
+    name: Action reports
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: driftgate-reports-*
+          path: reports
+      - name: Check that both gates kept their reports
+        run: |
+          test -s reports/driftgate-reports-first/run.json
+          test -s reports/driftgate-reports-second/run.json
 
   lint:
     timeout-minutes: 10
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
-      - uses: actions/setup-go@0c52d547c9bc32b1aa3301fd7a9cb496313a4491 # v5.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Check the Go formatting

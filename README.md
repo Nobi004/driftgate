@@ -642,7 +642,7 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: Nobi004/driftgate@v0.4.0
         with:
           version: v0.4.0
@@ -661,6 +661,7 @@ This works once v0.4.0 is released; v0.2.0 does not contain the action. Pin both
 | `suite` | `.driftgate/suite.yaml` | Suite YAML to run. |
 | `baseline` | — | Accepted baseline JSON to compare against. Empty skips the comparison. |
 | `artifact-dir` | `artifacts` | Directory the run and comparison artifacts are written to. |
+| `artifact-name` | `driftgate-reports` | Name of the uploaded reports and their pull request comment. Must be unique in the workflow run. |
 | `tag` | — | Only run tests carrying this tag. |
 | `extra-args` | — | Extra arguments appended to `driftgate run`. |
 | `comment` | `true` | Post the summary comment on the pull request. |
@@ -672,6 +673,28 @@ This works once v0.4.0 is released; v0.2.0 does not contain the action. Pin both
 Outputs are `verdict` (`pass`, `fail`, `error`, or `canceled`), `exit-code`, `run-artifact`, and `comparison-artifact`.
 
 The action exits with the gate's own exit code, so an assertion failure, an incompatible baseline, and a provider error all fail the job. Uploading reports does not turn a failed gate green, and the action never accepts a candidate as the baseline.
+
+### More than one gate
+
+Give each gate its own `artifact-name`, or the second upload fails. Each name also
+gets its own pull request comment. In a matrix:
+
+```yaml
+strategy:
+  matrix:
+    suite: [support, billing]
+steps:
+  - uses: Nobi004/driftgate@v0.4.0
+    with:
+      version: v0.4.0
+      suite: .driftgate/${{ matrix.suite }}.yaml
+      artifact-name: driftgate-${{ matrix.suite }}
+```
+
+If two gates run in the same job, also give each its own `artifact-dir`.
+
+The action needs a runner of version 2.327.1 or later. GitHub's own runners are
+newer; check this if you host your own.
 
 ### Pull requests from forks
 
@@ -701,8 +724,8 @@ jobs:
   driftgate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.26.4'
       - run: go install github.com/nobi004/driftgate@v0.4.0
