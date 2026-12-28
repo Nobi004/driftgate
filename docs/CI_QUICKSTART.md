@@ -33,6 +33,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install reviewed release
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           asset="driftgate-${DRIFTGATE_VERSION}-linux-amd64.tar.gz"
@@ -44,6 +46,11 @@ jobs:
           awk -v asset="$asset" '$2 == asset {print}' SHA256SUMS > selected.sha256
           test "$(wc -l < selected.sha256)" -eq 1
           sha256sum -c selected.sha256
+          # Stop unless this repository's release workflow built the archive.
+          gh attestation verify "$asset" \
+            --repo Nobi004/driftgate \
+            --signer-workflow Nobi004/driftgate/.github/workflows/release-build.yml \
+            --source-ref "refs/tags/$DRIFTGATE_VERSION"
           tar -xzf "$asset"
           ./driftgate version
           echo "$RUNNER_TEMP/driftgate" >> "$GITHUB_PATH"

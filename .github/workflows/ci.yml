@@ -59,6 +59,18 @@ jobs:
         run: |
           bash action/test/run_test.sh
           bash action/test/install_test.sh
+      - name: Refuse a real release that has no build record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRIFTGATE_VERSION: v0.3.0-rc.1
+        run: |
+          if bash action/install.sh 2> refusal.txt; then
+            echo "installed a release without a build record"
+            exit 1
+          fi
+          cat refusal.txt
+          grep "HTTP 404" refusal.txt
+          grep "could not verify where" refusal.txt
 
   # Runs the action itself, with a published release and two gates at once.
   action-gate:
@@ -79,6 +91,7 @@ jobs:
         id: gate
         with:
           version: v0.3.0-rc.1
+          verify-provenance: 'false' # This release is older than the build records.
           suite: demo/http-suite.yaml
           artifact-name: driftgate-reports-${{ matrix.gate }}
           comment: 'false'
@@ -103,6 +116,19 @@ jobs:
           test -s reports/driftgate-reports-first/run.json
           test -s reports/driftgate-reports-second/run.json
 
+  # A newly published vulnerability can fail this job without a code change, so
+  # it is separate from the checks that a merge requires.
+  vulnerabilities:
+    timeout-minutes: 10
+    name: Known vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
   lint:
     timeout-minutes: 10
     name: Lint
@@ -124,4 +150,4 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes shellcheck
-          shellcheck action/run.sh action/install.sh
+          shellcheck action/run.sh action/install.sh action/verify.sh

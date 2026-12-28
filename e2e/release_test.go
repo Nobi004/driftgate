@@ -222,8 +222,9 @@ func TestCreateDraftRelease(t *testing.T) {
 func TestReleaseWorkflowCanBeRerun(t *testing.T) {
 	var workflow struct {
 		Jobs map[string]struct {
-			Needs any `yaml:"needs"`
-			Steps []struct {
+			Needs       any               `yaml:"needs"`
+			Permissions map[string]string `yaml:"permissions"`
+			Steps       []struct {
 				Uses string         `yaml:"uses"`
 				With map[string]any `yaml:"with"`
 			} `yaml:"steps"`
@@ -237,6 +238,10 @@ func TestReleaseWorkflowCanBeRerun(t *testing.T) {
 	}
 	uploads := 0
 	for name, job := range workflow.Jobs {
+		// Only the job that signs may ask for an identity, and it builds nothing.
+		if _, signs := job.Permissions["id-token"]; signs != (name == "assemble") {
+			t.Errorf("%s: id-token permission = %v", name, signs)
+		}
 		for _, step := range job.Steps {
 			if strings.HasPrefix(step.Uses, "actions/upload-artifact@") {
 				uploads++
