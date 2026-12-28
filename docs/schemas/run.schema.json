@@ -31,7 +31,7 @@
     "created_at": { "type": "string", "format": "date-time" },
     "finished_at": { "type": "string", "format": "date-time" },
     "execution_mode": { "enum": ["live", "recorded_demo"] },
-    "hash_version": { "const": 2 },
+    "hash_version": { "const": 3 },
     "contract_hash": { "type": "string", "minLength": 1 },
     "config": {
       "type": "object",

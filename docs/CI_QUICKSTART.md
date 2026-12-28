@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 10
     env:
       DRIFTGATE_VERSION: v0.2.0-rc.1
+      DRIFTGATE_NO_ENV_FILE: "1" # v0.4.0 and later: read settings from the workflow only
     steps:
       - uses: actions/checkout@v4
       - name: Install reviewed release

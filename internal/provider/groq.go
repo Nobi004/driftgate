@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -44,15 +45,19 @@ func (g *groqProvider) Generate(ctx context.Context, genReq Request) (Response, 
 	start := time.Now()
 
 	payload := map[string]interface{}{
-		"model":       g.model,
-		"max_tokens":  1024,
-		"temperature": 0.0, // deterministic for testing
+		"model":      g.model,
+		"max_tokens": 1024,
 		"messages": []map[string]string{
 			{"role": "user", "content": genReq.Prompt},
 		},
 	}
 	if g.request.MaxTokens != nil {
 		payload["max_tokens"] = *g.request.MaxTokens
+	}
+	if g.request.MaxCompletionTokens != nil {
+		// The two limits are alternatives, so the default max_tokens is dropped.
+		delete(payload, "max_tokens")
+		payload["max_completion_tokens"] = *g.request.MaxCompletionTokens
 	}
 	if g.request.Temperature != nil {
 		payload["temperature"] = *g.request.Temperature
@@ -94,11 +99,7 @@ func (g *groqProvider) Generate(ctx context.Context, genReq Request) (Response, 
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		bodyBytes, readErr := readLimited(resp.Body)
-		if readErr != nil {
-			return Response{}, readErr
-		}
-		return Response{}, newProviderError(resp.StatusCode, "groq", safeBody(bodyBytes))
+		return Response{}, statusError("groq", resp)
 	}
 
 	var result struct {
@@ -113,12 +114,16 @@ func (g *groqProvider) Generate(ctx context.Context, genReq Request) (Response, 
 		} `json:"usage"`
 	}
 
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+	respBody, err := readBody("groq", resp.Body)
+	if err != nil {
 		return Response{}, err
+	}
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return Response{}, newDecodeError("groq", err)
 	}
 
 	if len(result.Choices) == 0 {
-		return Response{}, fmt.Errorf("empty response from groq")
+		return Response{}, newDecodeError("groq", errors.New("response has no choices"))
 	}
 
 	return Response{

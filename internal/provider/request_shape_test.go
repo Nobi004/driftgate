@@ -131,15 +131,10 @@ func TestCompatibleProviderOmitsRequestFieldsWhenUnset(t *testing.T) {
 		t.Fatalf("generate: %v", err)
 	}
 
-	for _, field := range []string{"max_tokens", "seed", "response_format", "system"} {
+	for _, field := range []string{"max_tokens", "max_completion_tokens", "temperature", "seed", "response_format", "system"} {
 		if _, present := body[field]; present {
 			t.Errorf("unexpected %s in a default request: %v", field, body)
 		}
-	}
-	// Every provider uses the same default temperature so that a baseline
-	// recorded against one provider behaves like a baseline against another.
-	if got := body["temperature"]; got != 0.0 {
-		t.Errorf("temperature = %v, want 0", got)
 	}
 }
 

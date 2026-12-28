@@ -121,7 +121,7 @@ max_requests: 100
 # Uncomment to reproduce the exact request your application sends.
 # request:
 #   system_prompt: "You are a support agent."
-#   temperature: 0
+#   temperature: 0   # omit for models that reject it
 #   max_tokens: 512
 #   json_mode: true
 #   response_schema:
@@ -129,6 +129,8 @@ max_requests: 100
 #     properties:
 #       label:
 #         type: string
+#     required: [label]
+#     additionalProperties: false
 
 tests:
   - id: example-hello

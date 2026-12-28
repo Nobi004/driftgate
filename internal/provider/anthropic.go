@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -42,22 +43,18 @@ func NewAnthropic(cfg Config) (Provider, error) {
 func (a *anthropicProvider) Name() string { return "anthropic" }
 
 // anthropicContentBlock is one block of an Anthropic message response.
-//
-// Anthropic answers a schema-constrained request with a tool_use block that
-// carries the model output in input, and a plain request with a text block.
 type anthropicContentBlock struct {
-	Type  string          `json:"type"`
-	Text  string          `json:"text"`
-	Input json.RawMessage `json:"input"`
+	Type string `json:"type"`
+	Text string `json:"text"`
 }
 
 func (a *anthropicProvider) Generate(ctx context.Context, genReq Request) (Response, error) {
 	start := time.Now()
 
 	payload := map[string]interface{}{
-		"model":       a.model,
-		"temperature": 0.0, // deterministic for testing
-		"max_tokens":  1024,
+		"model": a.model,
+		// The API requires a limit.
+		"max_tokens": 1024,
 		"messages": []map[string]string{
 			{"role": "user", "content": genReq.Prompt},
 		},
@@ -72,14 +69,12 @@ func (a *anthropicProvider) Generate(ctx context.Context, genReq Request) (Respo
 		payload["temperature"] = *a.request.Temperature
 	}
 	if len(a.request.ResponseSchema) > 0 {
-		// Anthropic constrains output through a tool definition rather than a
-		// response_format field.
-		payload["tools"] = []map[string]any{{
-			"name":         "json_output",
-			"description":  "Return the response as JSON matching the required schema.",
-			"input_schema": a.request.ResponseSchema,
-		}}
-		payload["tool_choice"] = map[string]any{"type": "tool", "name": "json_output"}
+		payload["output_config"] = map[string]any{
+			"format": map[string]any{
+				"type":   "json_schema",
+				"schema": a.request.ResponseSchema,
+			},
+		}
 	}
 
 	body, err := json.Marshal(payload)
@@ -93,20 +88,18 @@ func (a *anthropicProvider) Generate(ctx context.Context, genReq Request) (Respo
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("x-api-key", a.apiKey)
+	// Version 2026-10-21 rejects temperature on every model. This version still
+	// accepts it on the models that support it, so a suite may set it.
 	httpReq.Header.Set("anthropic-version", "2023-06-01")
 
 	resp, err := a.client.Do(httpReq)
 	if err != nil {
-		return Response{}, fmt.Errorf("anthropic request failed: %w", err)
+		return Response{}, newNetworkError("anthropic", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		bodyBytes, readErr := readLimited(resp.Body)
-		if readErr != nil {
-			return Response{}, readErr
-		}
-		return Response{}, newProviderError(resp.StatusCode, "anthropic", safeBody(bodyBytes))
+		return Response{}, statusError("anthropic", resp)
 	}
 
 	var result struct {
@@ -117,17 +110,17 @@ func (a *anthropicProvider) Generate(ctx context.Context, genReq Request) (Respo
 		} `json:"usage"`
 	}
 
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return Response{}, err
-	}
-
-	if len(result.Content) == 0 {
-		return Response{}, fmt.Errorf("empty response from anthropic")
-	}
-
-	text, err := anthropicContentText(result.Content)
+	respBody, err := readBody("anthropic", resp.Body)
 	if err != nil {
 		return Response{}, err
+	}
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return Response{}, newDecodeError("anthropic", err)
+	}
+
+	text := anthropicContentText(result.Content)
+	if text == "" {
+		return Response{}, newDecodeError("anthropic", errors.New("response has no text content"))
 	}
 
 	return Response{
@@ -139,40 +132,14 @@ func (a *anthropicProvider) Generate(ctx context.Context, genReq Request) (Respo
 	}, nil
 }
 
-// anthropicContentText extracts the model output from an Anthropic content
-// block list.
-//
-// Anthropic constrains structured output through a tool definition, so the
-// answer arrives as a tool_use block rather than a text block. Reading only the
-// first block would therefore return an empty string for every structured
-// output request, which silently failed every is_json and json_schema
-// assertion. A tool_use block is decoded as the JSON document the model
-// produced; otherwise every text block is joined.
-func anthropicContentText(blocks []anthropicContentBlock) (string, error) {
-	textParts := make([]string, 0, len(blocks))
+// anthropicContentText joins the text blocks of a response. Structured output
+// arrives as text too. Other blocks, such as thinking, are not the answer.
+func anthropicContentText(blocks []anthropicContentBlock) string {
+	var text strings.Builder
 	for _, block := range blocks {
-		switch block.Type {
-		case "tool_use":
-			if len(block.Input) == 0 {
-				continue
-			}
-			decoded, err := decodeJSONValue(block.Input)
-			if err != nil {
-				return "", fmt.Errorf("decode anthropic tool_use input: %w", err)
-			}
-			encoded, err := canonicalJSON(decoded)
-			if err != nil {
-				return "", err
-			}
-			return encoded, nil
-		case "text", "":
-			if block.Text != "" {
-				textParts = append(textParts, block.Text)
-			}
+		if block.Type == "text" || block.Type == "" {
+			text.WriteString(block.Text)
 		}
 	}
-	if len(textParts) == 0 {
-		return "", fmt.Errorf("anthropic response contained no text or tool_use content")
-	}
-	return strings.Join(textParts, ""), nil
+	return text.String()
 }

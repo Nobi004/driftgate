@@ -81,6 +81,14 @@ func Compile(cfg Config) (Assertion, error) {
 		if err != nil {
 			return nil, fmt.Errorf("compile regex: %w", err)
 		}
+		if !caseSensitive {
+			// The regex engine applies the mode. Changing the case of the
+			// pattern would alter classes such as \S.
+			compiled, err = regexp.Compile("(?i)" + cfg.Value)
+			if err != nil {
+				return nil, fmt.Errorf("compile regex: %w", err)
+			}
+		}
 		return RegexAssertion{Value: cfg.Value, Pattern: compiled, CaseSensitive: caseSensitive, Negate: cfg.Negate}, nil
 	case "is_json":
 		return IsJSONAssertion{Negate: cfg.Negate}, nil
@@ -183,11 +191,7 @@ type RegexAssertion struct {
 }
 
 func (a RegexAssertion) Assert(actual string) AssertionResult {
-	subject := actual
-	if !a.CaseSensitive {
-		subject = strings.ToLower(actual)
-	}
-	passed := a.Pattern.MatchString(subject) != a.Negate
+	passed := a.Pattern.MatchString(actual) != a.Negate
 	if passed {
 		return AssertionResult{Passed: true, Message: "regex assertion passed", Code: "assertion_passed"}
 	}

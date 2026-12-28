@@ -24,7 +24,7 @@ Implemented now:
 - Runtime controls now include `--timeout`, `--concurrency`, `--repeat`, `--max-requests`, and `retry.max_retries`.
 - Result cases now distinguish assertion failures from provider/runtime errors.
 - A provider failure records its HTTP status code and a failure class, and only a rate limit, a server error or a network error is retried.
-- Every provider uses the same default temperature of 0, so a baseline recorded against one provider behaves like a baseline against another.
+- `temperature` is sent only when the suite sets it, because some current models reject it. Set `request.temperature: 0` for steadier output on models that accept it.
 - Validation rejects an unknown field in every block, including `http`, `retry` and `policy`, and rejects an optional assertion field the assertion type does not support.
 - A provider credential is only sent over HTTPS, and only to the provider's own host unless the endpoint comes from a command line flag or an action input.
 - A suite may only read a `DRIFTGATE_` variable, or a variable named with `--allow-header-env`, into an outbound request header. `DRIFTGATE_API_KEY` must always be named.
@@ -38,7 +38,7 @@ Implemented now:
 
 Known limitations of the current build:
 
-- The `request` block lets a suite reproduce the request your application actually sends: `system_prompt`, `temperature`, `max_tokens`, `seed`, `json_mode`, and `response_schema`. Each provider honours what it supports: Anthropic sends `system` and constrains JSON output through a tool definition; Groq and OpenAI-compatible providers send `response_format`; Ollama uses `format` and `num_predict`.
+- The `request` block lets a suite reproduce the request your application actually sends: `system_prompt`, `temperature`, `max_tokens`, `max_completion_tokens`, `seed`, `json_mode`, and `response_schema`. Each provider honours what it supports: Anthropic sends `system` and constrains JSON output through structured outputs, which need `additionalProperties: false` on every object in the schema; `max_completion_tokens` is for Groq and OpenAI-compatible providers; Groq and OpenAI-compatible providers send `response_format`; Ollama uses `format` and `num_predict`.
 - The `http` provider accepts a `response_pointer` that selects a string, object, array, number, boolean, or null. A selected string is used as-is; any other value is serialised as canonical JSON with sorted object keys, so a `json_schema` assertion can validate it directly.
 - Cases live in YAML only. There is no CSV or JSONL dataset import.
 - There is no native HTML report. For CI, use the first-party GitHub Action described below or the CI recipe in [docs/CI_QUICKSTART.md](docs/CI_QUICKSTART.md).
@@ -275,7 +275,7 @@ They include:
 
 - run identity and timestamps
 - `execution_mode: "live"`
-- `hash_version: 2` (includes HTTP endpoint configuration in target identity)
+- `hash_version: 3` (a baseline with an earlier version is refused; see [moving to v0.4.0](docs/MIGRATION_V0.4.md))
 - contract, target, prompt, and assertion hashes
 - selected and skipped case IDs
 - case/sample statuses
@@ -480,7 +480,25 @@ Supported environment overrides:
 | `DRIFTGATE_REPEAT` | Repeat |
 | `DRIFTGATE_MAX_REQUESTS` | Request ceiling |
 
+An empty variable counts as unset.
+
 If provider is changed by a CLI flag or environment variable, Driftgate does not silently reuse the old provider's model or custom base URL. Supply the matching model explicitly.
+
+### The `.env` file
+
+`run` and `validate` read `.env` from the working directory. Only these names
+are loaded:
+
+- the provider keys `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `OPENAI_API_KEY`,
+  `OLLAMA_API_KEY` and `DRIFTGATE_API_KEY`
+- the settings in the table above
+- variables named with `--allow-header-env`
+
+Any other name is ignored with a warning, so export a variable that a custom
+`api_key_env` needs. A variable that is already set is never replaced.
+
+Turn the file off with `--no-env-file` or `DRIFTGATE_NO_ENV_FILE=1`. The GitHub
+Action always turns it off; do the same in any other CI.
 
 ## Providers
 
@@ -515,6 +533,14 @@ driftgate run --provider openai-compatible --model gpt-4.1-mini --base-url https
 ```
 
 Loopback endpoints can be used without an API key for local compatible servers.
+
+OpenAI reasoning models reject `max_tokens` and may reject `temperature`. Set
+only `max_completion_tokens` for them:
+
+```yaml
+request:
+  max_completion_tokens: 2048
+```
 
 ### Generic HTTP
 
@@ -660,7 +686,7 @@ The source-build example above is for development. For release use, follow the [
 | Exit | Action |
 | --- | --- |
 | `1` | Inspect the failed case in JSON/Markdown/JUnit; correct the behavior or explicitly review an intended expectation change. |
-| `2` | Run `validate`; inspect command arguments, artifact compatibility, and output paths. For hash-version-1 development artifacts, rerun and accept a fresh baseline. |
+| `2` | Run `validate`; inspect command arguments, artifact compatibility, and output paths. For an artifact with an earlier `hash_version`, rerun and accept a fresh baseline. |
 | `3` | Check endpoint availability, credentials, timeout, and output-directory access. Provider payloads are intentionally omitted from default errors. |
 | `130` | The run was canceled; rerun before making a release decision. |
 

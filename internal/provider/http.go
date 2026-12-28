@@ -78,29 +78,29 @@ func (p *httpProvider) Generate(ctx context.Context, req Request) (Response, err
 		return Response{}, newNetworkError("http", err)
 	}
 	defer resp.Body.Close()
-	respBody, err := readLimited(resp.Body)
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return Response{}, statusError("http", resp)
+	}
+	respBody, err := readBody("http", resp.Body)
 	if err != nil {
 		return Response{}, err
 	}
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return Response{}, newProviderError(resp.StatusCode, "http", safeBody(respBody))
-	}
 	var decoded any
 	if err := jsonutil.Validate(respBody); err != nil {
-		return Response{}, fmt.Errorf("invalid endpoint JSON")
+		return Response{}, newDecodeError("http", err)
 	}
 	dec := json.NewDecoder(bytes.NewReader(respBody))
 	dec.UseNumber()
 	if err := dec.Decode(&decoded); err != nil {
-		return Response{}, fmt.Errorf("decode http response JSON: %w", err)
+		return Response{}, newDecodeError("http", err)
 	}
 	selected, err := resolvePointer(decoded, p.cfg.ResponsePointer)
 	if err != nil {
-		return Response{}, err
+		return Response{}, newDecodeError("http", err)
 	}
 	text, err := renderSelectedValue(selected)
 	if err != nil {
-		return Response{}, err
+		return Response{}, newDecodeError("http", err)
 	}
 	return Response{Text: text, Latency: time.Since(start)}, nil
 }

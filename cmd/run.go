@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/joho/godotenv"
 	"github.com/nobi004/driftgate/internal/atomicfile"
 	baselinepkg "github.com/nobi004/driftgate/internal/baseline"
 	"github.com/nobi004/driftgate/internal/config"
@@ -28,7 +27,7 @@ var runCmd = &cobra.Command{
 			suiteFile = args[0]
 		}
 
-		_ = godotenv.Load()
+		loadEnvFileForCommand(cmd)
 
 		tagFilter, _ := cmd.Flags().GetString("tag")
 		resolved, err := config.ResolveSuite(suiteFile, resolveOptionsFromFlags(cmd, tagFilter, true))
@@ -169,11 +168,12 @@ func convertHTTPHeaders(headers map[string]config.HTTPHeader) map[string]provide
 
 func convertRequestShape(req config.RequestConfig) provider.RequestShape {
 	shape := provider.RequestShape{
-		SystemPrompt: req.SystemPrompt,
-		Temperature:  req.Temperature,
-		MaxTokens:    req.MaxTokens,
-		Seed:         req.Seed,
-		JSONMode:     req.JSONMode,
+		SystemPrompt:        req.SystemPrompt,
+		Temperature:         req.Temperature,
+		MaxTokens:           req.MaxTokens,
+		MaxCompletionTokens: req.MaxCompletionTokens,
+		Seed:                req.Seed,
+		JSONMode:            req.JSONMode,
 	}
 	if len(req.ResponseSchema) > 0 {
 		shape.ResponseSchema = req.ResponseSchema

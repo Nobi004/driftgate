@@ -16,7 +16,11 @@ import (
 
 const (
 	SchemaVersion = 1
-	HashVersion   = 2
+	// HashVersion changes when the same suite no longer means the same
+	// request or check, so an artifact from before the change is refused.
+	// Version 3: providers no longer send a default temperature, Anthropic
+	// uses structured outputs, and case-insensitive regex matches correctly.
+	HashVersion = 3
 
 	KindRun        = "run"
 	KindBaseline   = "baseline"
@@ -335,7 +339,10 @@ func ValidateRunArtifact(r *RunArtifact) error {
 		return ValidationError{Err: fmt.Errorf("unknown execution_mode %q", r.ExecutionMode)}
 	}
 	if r.HashVersion != HashVersion {
-		return ValidationError{Err: fmt.Errorf("unsupported hash_version %d", r.HashVersion)}
+		if r.HashVersion > HashVersion {
+			return ValidationError{Err: fmt.Errorf("artifact uses hash_version %d but this release supports %d; use a newer release", r.HashVersion, HashVersion)}
+		}
+		return ValidationError{Err: fmt.Errorf("artifact uses hash_version %d but this release needs %d; run the suite again and accept a new baseline", r.HashVersion, HashVersion)}
 	}
 	if r.ContractHash == "" || r.Target.TargetHash == "" {
 		return ValidationError{Err: fmt.Errorf("run artifact is missing required hashes")}

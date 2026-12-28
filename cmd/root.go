@@ -21,5 +21,6 @@ func init() {
 	rootCmd.PersistentFlags().String("timeout", "", "per-test timeout, for example 30s or 2m")
 	rootCmd.PersistentFlags().Int("repeat", 0, "number of samples per selected test")
 	rootCmd.PersistentFlags().Int("max-requests", 0, "maximum planned requests before refusing a run")
+	rootCmd.PersistentFlags().Bool(noEnvFileFlag, false, "do not read settings from .env in the working directory")
 	rootCmd.PersistentFlags().StringSlice("allow-header-env", nil, "environment variables a suite may read into an outbound request header")
 }

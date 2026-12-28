@@ -158,7 +158,7 @@ func TestReleaseWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	summary := artifact["summary"].(map[string]any)
-	if summary["passed"] != float64(1) || summary["samples"] != float64(1) || artifact["hash_version"] != float64(2) {
+	if summary["passed"] != float64(1) || summary["samples"] != float64(1) || artifact["hash_version"] != float64(3) {
 		t.Fatalf("unexpected run summary: %v", summary)
 	}
 	if !bytes.Contains(read(t, dir, "run.md"), []byte("1 passed")) {

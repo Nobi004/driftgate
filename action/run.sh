@@ -16,6 +16,9 @@ provider_key_env="${DRIFTGATE_PROVIDER_KEY_ENV:-}"
 base_url="${DRIFTGATE_BASE_URL:-}"
 allowed_header_envs="${DRIFTGATE_ALLOWED_HEADER_ENVS:-}"
 
+# Settings come from the workflow, never from a .env file in the checkout.
+export DRIFTGATE_NO_ENV_FILE=1
+
 mkdir -p "$artifact_dir"
 
 args=(
