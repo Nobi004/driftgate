@@ -1,0 +1,57 @@
+# Changelog
+
+The main changes in each version. The release notes have the details.
+
+## v0.4.0 (not released yet)
+
+[Release notes](docs/releases/v0.4-release-notes.md) ·
+[How to move to v0.4.0](docs/MIGRATION_V0.4.md)
+
+**Before you upgrade**
+
+- Accept every baseline again.
+- `contains` is now case-sensitive. Set `case_sensitive: false` for the earlier
+  behavior.
+- Unknown fields in a suite are now errors.
+- A request header may read only `DRIFTGATE_*` variables, or ones you allow with
+  `--allow-header-env`.
+- A custom address for a hosted model must come from the command line or the
+  workflow, not from the suite.
+
+**Security**
+
+- A suite can no longer send a CI secret or a provider key to a host of its choice.
+- `.env` loading is limited to documented settings.
+
+**Added**
+
+- Current model settings, `negate` for every assertion, and hosted
+  `openai-compatible` endpoints.
+- Several gates in one workflow, with the Action's `artifact-name` input.
+- License notices of the included projects in every archive.
+
+**Fixed**
+
+- Only rate limits, server errors and network errors are retried.
+- The GitHub Action can start its scripts on Linux and macOS.
+- A changed prompt no longer blocks a comparison.
+
+`v0.4.0-rc.1` was an earlier candidate and was never published.
+
+## v0.3.0-rc.1 (2026-12-19, prerelease)
+
+[Release notes](docs/releases/v0.3-release-notes.md)
+
+- Comparing with a baseline no longer runs every case twice.
+- The run schema accepts results from the `http` provider.
+- `init` keeps `--model` for the `http` provider.
+- Credential errors name the environment variable that was used.
+
+## v0.2.0 (2026-12-19)
+
+[Release notes](docs/releases/v0.2-release-notes.md) ·
+[How to move to v0.2](docs/MIGRATION_V0.2.md)
+
+- First published release, for Linux, macOS and Windows.
+- Accepted baselines, six assertion types, model and HTTP application providers, and
+  JSON, Markdown and JUnit reports.

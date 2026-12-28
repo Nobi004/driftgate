@@ -37,6 +37,8 @@ To build a candidate, or to run one failed target again, see
 - [ ] SHA-256 checksums generated.
 - [ ] `driftgate version` prints version, commit, and build date.
 - [ ] README install instructions match the release artifacts.
+- [ ] Every archive contains `LICENSE` and `THIRD_PARTY_NOTICES.txt`.
+- [ ] `CHANGELOG.md` and the supported versions in `SECURITY.md` are up to date.
 - [ ] The README Action example and the [CI quickstart](CI_QUICKSTART.md) run with the published version.
 
 ## Live Provider Verification
