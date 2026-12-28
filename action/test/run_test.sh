@@ -42,6 +42,7 @@ run_with_stub() {
   cat > "$case_dir/bin/driftgate" <<STUB
 #!/usr/bin/env bash
 echo "driftgate invoked: \$*"
+echo "base url variable: \${DRIFTGATE_BASE_URL-unset}"
 exit ${stub_code}
 STUB
   chmod +x "$case_dir/bin/driftgate"
@@ -375,6 +376,21 @@ STUB
   pass "$name"
 }
 
+# The action sets the variable even when the input is empty. v0.3.0 refused an
+# HTTP suite then, so only the flag may carry the value.
+test_base_url_variable_does_not_reach_the_cli() {
+  local name="the base url variable does not reach the CLI"
+  local value dir
+  for value in "" "https://proxy.example.com"; do
+    dir="$(run_with_stub 0 "DRIFTGATE_BASE_URL=$value")"
+    if ! grep -qx "base url variable: unset" "$dir/stdout"; then
+      fail "$name: input '$value'"
+      return
+    fi
+  done
+  pass "$name"
+}
+
 test_env_file_is_turned_off
 test_exit_code_propagation
 test_failure_maps_to_fail_verdict
@@ -389,6 +405,7 @@ test_tag_is_passed
 test_extra_args_are_passed
 test_extra_args_do_not_expand_globs
 test_base_url_is_passed_to_the_cli
+test_base_url_variable_does_not_reach_the_cli
 test_allowed_header_envs_are_passed_to_the_cli
 test_missing_provider_key_env_is_refused
 test_provider_key_env_is_exported
