@@ -118,7 +118,7 @@ func TestEmptyNumericEnvironmentIsUnset(t *testing.T) {
 	dir := t.TempDir()
 	server := newRecorder(t)
 	put(t, dir, "suite.yaml", compatibleSuite(server.URL))
-	runEnv(t, dir, []string{"BASEPLUMB_REPEAT=", "BASEPLUMB_CONCURRENCY=", "BASEPLUMB_MAX_REQUESTS="}, 0, "run", "suite.yaml")
+	runEnv(t, dir, []string{"DRIFTGATE_REPEAT=", "DRIFTGATE_CONCURRENCY=", "DRIFTGATE_MAX_REQUESTS="}, 0, "run", "suite.yaml")
 }
 
 // TestEarlierBaselineIsRefused checks that a baseline recorded before the
@@ -173,7 +173,7 @@ func TestEnvFileLoadsOnlyDocumentedSettings(t *testing.T) {
 	expect("default", "Bearer file-key", run(t, dir, 0, "run", "suite.yaml"), true)
 	expect("environment wins", "Bearer real-key", runEnv(t, dir, []string{"OPENAI_API_KEY=real-key"}, 0, "run", "suite.yaml"), true)
 	expect("off by flag", "", run(t, dir, 0, "run", "suite.yaml", "--no-env-file"), false)
-	expect("off by variable", "", runEnv(t, dir, []string{"BASEPLUMB_NO_ENV_FILE=1"}, 0, "run", "suite.yaml"), false)
+	expect("off by variable", "", runEnv(t, dir, []string{"DRIFTGATE_NO_ENV_FILE=1"}, 0, "run", "suite.yaml"), false)
 
 	if out := run(t, dir, 0, "validate", "suite.yaml"); !bytes.Contains(out, []byte("UNRELATED_SETTING")) {
 		t.Errorf("validate must apply the same rule: %s", out)

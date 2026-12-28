@@ -3,7 +3,7 @@ package provider
 import (
 	"fmt"
 
-	"github.com/nobi004/baseplumb/internal/endpoint"
+	"github.com/nobi004/driftgate/internal/endpoint"
 )
 
 // validateProviderBaseURL enforces the transport rules a hosted provider
@@ -22,7 +22,7 @@ func validateHeaderEnv(name, envName string, allowed []string) error {
 		return nil
 	}
 	return fmt.Errorf(
-		"http.headers.%s.env %q is not allowed; use a variable named on the command line or one starting with BASEPLUMB_ (BASEPLUMB_API_KEY must always be named)",
+		"http.headers.%s.env %q is not allowed; use a variable named on the command line or one starting with DRIFTGATE_ (DRIFTGATE_API_KEY must always be named)",
 		name, envName)
 }
 

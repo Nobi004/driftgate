@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nobi004/baseplumb/internal/config"
-	"github.com/nobi004/baseplumb/internal/result"
+	"github.com/nobi004/driftgate/internal/config"
+	"github.com/nobi004/driftgate/internal/result"
 )
 
 func TestAcceptRequiresPassingRunAndWritesBaseline(t *testing.T) {

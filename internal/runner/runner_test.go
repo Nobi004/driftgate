@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nobi004/baseplumb/internal/assertion"
-	"github.com/nobi004/baseplumb/internal/config"
-	"github.com/nobi004/baseplumb/internal/provider"
-	"github.com/nobi004/baseplumb/internal/result"
+	"github.com/nobi004/driftgate/internal/assertion"
+	"github.com/nobi004/driftgate/internal/config"
+	"github.com/nobi004/driftgate/internal/provider"
+	"github.com/nobi004/driftgate/internal/result"
 )
 
 // intPtr returns a pointer to an int.

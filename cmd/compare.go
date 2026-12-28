@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	baselinepkg "github.com/nobi004/baseplumb/internal/baseline"
+	baselinepkg "github.com/nobi004/driftgate/internal/baseline"
 	"github.com/spf13/cobra"
 )
 
@@ -23,9 +23,6 @@ var compareCmd = &cobra.Command{
 			return RuntimeError{Code: 2, Err: err}
 		}
 
-		if err := checkRenamedFolder(args...); err != nil {
-			return RuntimeError{Code: 2, Err: err}
-		}
 		base, err := baselinepkg.LoadArtifact(args[0])
 		if err != nil {
 			return RuntimeError{Code: 2, Err: err}
@@ -108,7 +105,7 @@ func writeComparisonMarkdown(path string, comparison *baselinepkg.ComparisonArti
 		return fmt.Errorf("create output: %w", err)
 	}
 	defer file.Close()
-	fmt.Fprintf(file, "# Baseplumb Comparison %s\n\n", comparison.ComparisonID)
+	fmt.Fprintf(file, "# DriftGate Comparison %s\n\n", comparison.ComparisonID)
 	fmt.Fprintf(file, "- Suite: `%s`\n", comparison.SuiteID)
 	fmt.Fprintf(file, "- Status: `%s`\n", comparison.Status)
 	fmt.Fprintf(file, "- Baseline: `%s`\n", comparison.BaselineRunID)

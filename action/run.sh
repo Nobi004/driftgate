@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Runs the Baseplumb gate and records the verdict for later steps.
+# Runs the DriftGate gate and records the verdict for later steps.
 #
 # The gate's exit code is preserved: a failed assertion, an incompatible
 # baseline, and a provider error must all fail the job. The verdict is written
 # to the step output instead of being signalled by the exit code alone.
 set -uo pipefail
 
-suite="${BASEPLUMB_SUITE:-.baseplumb/suite.yaml}"
-baseline="${BASEPLUMB_BASELINE:-}"
-artifact_dir="${BASEPLUMB_ARTIFACT_DIR:-artifacts}"
-tag="${BASEPLUMB_TAG:-}"
-extra_args="${BASEPLUMB_EXTRA_ARGS:-}"
-api_key="${BASEPLUMB_API_KEY:-}"
-provider_key_env="${BASEPLUMB_PROVIDER_KEY_ENV:-}"
-base_url="${BASEPLUMB_BASE_URL:-}"
-allowed_header_envs="${BASEPLUMB_ALLOWED_HEADER_ENVS:-}"
+suite="${DRIFTGATE_SUITE:-.driftgate/suite.yaml}"
+baseline="${DRIFTGATE_BASELINE:-}"
+artifact_dir="${DRIFTGATE_ARTIFACT_DIR:-artifacts}"
+tag="${DRIFTGATE_TAG:-}"
+extra_args="${DRIFTGATE_EXTRA_ARGS:-}"
+api_key="${DRIFTGATE_API_KEY:-}"
+provider_key_env="${DRIFTGATE_PROVIDER_KEY_ENV:-}"
+base_url="${DRIFTGATE_BASE_URL:-}"
+allowed_header_envs="${DRIFTGATE_ALLOWED_HEADER_ENVS:-}"
 
 # Settings come from the workflow, never from a .env file in the checkout.
-export BASEPLUMB_NO_ENV_FILE=1
+export DRIFTGATE_NO_ENV_FILE=1
 
 mkdir -p "$artifact_dir"
 
@@ -78,11 +78,11 @@ if [[ -n "$provider_key_env" ]]; then
   export "${provider_key_env?}"
 fi
 if [[ -n "$api_key" ]]; then
-  export "${provider_key_env:-BASEPLUMB_API_KEY}"="$api_key"
+  export "${provider_key_env:-DRIFTGATE_API_KEY}"="$api_key"
 fi
 
 set +e
-baseplumb "${args[@]}"
+driftgate "${args[@]}"
 code=$?
 set -e
 

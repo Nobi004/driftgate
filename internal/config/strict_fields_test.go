@@ -94,7 +94,7 @@ http:
     message: "hello"
   headers:
     Authorization:
-      env: BASEPLUMB_TOKEN
+      env: DRIFTGATE_TOKEN
       prefixes: "Bearer "
 tests:
   - id: one

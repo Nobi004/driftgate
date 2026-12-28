@@ -1,4 +1,4 @@
-# Baseplumb Release Checklist
+# Driftgate Release Checklist
 
 Use this checklist before publishing a public release.
 
@@ -15,8 +15,8 @@ Current local results are in [v0.3 evidence](releases/v0.3-evidence.md). Checkbo
 - [x] `go test ./...` passes. *(v0.3 candidate: all 11 packages ok)*
 - [x] `go vet ./...` passes. *(v0.3 candidate: no diagnostics)*
 - [ ] Linux CI `go test -race ./...` passes.
-- [x] `baseplumb demo` exits 0 with no API keys and no default file writes. *(v0.3 candidate)*
-- [x] `baseplumb demo --output-dir PATH` exports exactly three files and refuses overwrite. *(v0.3 candidate)*
+- [x] `driftgate demo` exits 0 with no API keys and no default file writes. *(v0.3 candidate)*
+- [x] `driftgate demo --output-dir PATH` exports exactly three files and refuses overwrite. *(v0.3 candidate)*
 - [ ] Public `baseline accept` rejects recorded-demo artifacts.
 - [ ] Public `compare` rejects recorded-demo artifacts.
 - [x] HTTP demo suite validates locally. *(v0.3 candidate: `OK: 2 selected test(s), 0 skipped`)*
@@ -33,7 +33,7 @@ Current local results are in [v0.3 evidence](releases/v0.3-evidence.md). Checkbo
 - [ ] macOS arm64 binary built and smoke-tested.
 - [ ] Windows amd64 binary built and smoke-tested.
 - [ ] SHA-256 checksums generated.
-- [ ] `baseplumb version` prints version, commit, and build date.
+- [ ] `driftgate version` prints version, commit, and build date.
 - [ ] README install instructions match the release artifacts.
 
 ## Live Provider Verification
@@ -54,7 +54,7 @@ that the provider succeeds with a valid key.
 
 ## Pilot Feedback Gate
 
-- [ ] Five testers run `baseplumb demo`.
+- [ ] Five testers run `driftgate demo`.
 - [ ] At least four can explain the intentional regression within five minutes.
 - [ ] Three testers connect a real local model, hosted provider, or HTTP endpoint.
 - [ ] No known silent-pass defect remains.
