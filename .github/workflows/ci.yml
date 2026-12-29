@@ -73,7 +73,8 @@ jobs:
           grep -q "HTTP 404" refusal.txt
           grep -q "could not verify where" refusal.txt
 
-  # Runs the action itself, with a published release and two gates at once.
+  # Runs the action itself, with a published release and two gates at once. The
+  # action also checks the signed build record of that release.
   action-gate:
     timeout-minutes: 10
     name: Action (${{ matrix.gate }})
@@ -91,8 +92,7 @@ jobs:
       - uses: ./
         id: gate
         with:
-          version: v0.3.0-rc.1
-          verify-provenance: 'false' # This release is older than the build records.
+          version: v0.4.0-rc.3
           suite: demo/http-suite.yaml
           artifact-name: driftgate-reports-${{ matrix.gate }}
           comment: 'false'

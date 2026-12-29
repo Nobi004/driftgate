@@ -4,8 +4,9 @@ Use this checklist before publishing a public release.
 
 Follow the [release-ready improvement plan](RELEASE_READY_IMPROVEMENT_PLAN.md) for work order, owners, acceptance criteria, and candidate versus stable-launch gates. Record evidence against the exact candidate commit and distributed binaries; do not check items based only on a plan or a prior development run.
 
-The next release is **v0.4.0**. Its candidate does not exist yet, so every box is
-open. Tick a box only for the exact candidate commit, and record the proof in a
+The next release is **v0.4.0**. Its candidate
+[v0.4.0-rc.3](https://github.com/Nobi004/driftgate/releases/tag/v0.4.0-rc.3) is
+published, but no box is checked against it yet. Tick a box only for the exact candidate commit, and record the proof in a
 new evidence file. Earlier records: [v0.4.0-rc.1](releases/v0.4-evidence.md),
 [v0.3.0](releases/v0.3-evidence.md), [v0.2.0](releases/v0.2-evidence.md).
 
