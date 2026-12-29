@@ -42,6 +42,7 @@ The main changes in each version. The release notes have the details.
 - A changed prompt no longer blocks a comparison.
 - A refused baseline names the changed test and explains how to accept a new one, in
   the log, the reports and the pull request comment.
+- `driftgate version` and run reports show the real version after `go install`.
 
 `v0.4.0-rc.1` and `v0.4.0-rc.2` were earlier candidates and were never published.
 
