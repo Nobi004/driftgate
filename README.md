@@ -32,7 +32,7 @@ Implemented now:
 - `driftgate run --output PATH` writes a versioned JSON run artifact.
 - `driftgate run --output -` writes JSON to stdout and diagnostics to stderr.
 - Legacy suites without `version` still work, with a migration warning.
-- Supported live providers: `groq`, `ollama`, generic `http`, `anthropic`, and `openai-compatible`. The last two are **unverified**: they have not passed a check with a real model yet.
+- Supported live providers: `groq`, `ollama`, generic `http`, `anthropic`, and `openai-compatible`. `anthropic` is **unverified**: it has not passed a check with a real model yet. `openai-compatible` was checked with Groq's endpoint only.
 - Supported assertions: `contains`, `equals`, `regex`, `is_json`, `json_schema`, and `one_of`.
 - Runtime controls now include `--timeout`, `--concurrency`, `--repeat`, `--max-requests`, and `retry.max_retries`.
 - Result cases now distinguish assertion failures from provider/runtime errors.
@@ -823,7 +823,7 @@ driftgate/
 
 ## Roadmap
 
-Next is v0.4.0. It still needs live checks of the last two providers and a test on an Apple-chip Mac;
+Next is v0.4.0. It still needs a live check of Claude and a test on an Apple-chip Mac;
 see the [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## License

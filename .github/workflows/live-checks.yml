@@ -18,10 +18,10 @@ on:
         default: openai/gpt-oss-20b
       compatible-model:
         description: Model at the OpenAI-compatible endpoint
-        default: gpt-6-luna
+        default: openai/gpt-oss-20b
       compatible-base-url:
-        description: OpenAI-compatible endpoint; it receives OPENAI_API_KEY
-        default: https://api.openai.com/v1
+        description: OpenAI-compatible endpoint; Groq gets GROQ_API_KEY, others get OPENAI_API_KEY
+        default: https://api.groq.com/openai/v1
       ollama-model:
         description: Ollama model
         default: llama3.2
@@ -63,7 +63,7 @@ jobs:
           DRIFTGATE_LIVE_PROVIDER: openai-compatible
           DRIFTGATE_LIVE_MODEL: ${{ inputs.compatible-model }}
           DRIFTGATE_LIVE_BASE_URL: ${{ inputs.compatible-base-url }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_API_KEY: ${{ inputs.compatible-base-url == 'https://api.groq.com/openai/v1' && secrets.GROQ_API_KEY || secrets.OPENAI_API_KEY }}
         run: go test ./e2e -run '^TestLiveProvider$' -count=1 -v
 
   # Needs no key: the model runs on GitHub's machine.

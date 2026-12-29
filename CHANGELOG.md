@@ -18,7 +18,8 @@ The main changes in each version. The release notes have the details.
 - A custom address for a hosted model must come from the command line or the
   workflow, not from the suite.
 
-**Not checked with a real model yet:** Claude and OpenAI-compatible endpoints.
+**Not checked with a real model yet:** Claude. The `openai-compatible` provider was
+checked with Groq's endpoint only.
 
 **Security**
 
