@@ -19,7 +19,7 @@ This project is not related to the AI governance product at driftgate.ai.
 | --- | --- |
 | v0.2.0 | Latest release |
 | v0.3.0-rc.1 | Prerelease |
-| v0.4.0-rc.3 | Prerelease; this README describes it |
+| v0.4.0-rc.4 | Prerelease; this README describes it |
 | v0.4.0 | In preparation |
 
 See the [v0.4.0 release notes](docs/releases/v0.4-release-notes.md) for what changes, and the [changelog](CHANGELOG.md) for all versions.
@@ -66,7 +66,7 @@ Not shipped yet:
 
 ### Release Archives
 
-Download a versioned archive from [GitHub Releases](https://github.com/Nobi004/driftgate/releases). The latest release is **v0.2.0**, with archives for Linux and macOS (amd64 and arm64) and Windows (amd64). This README describes the prerelease **v0.4.0-rc.3**, which has the same archives. Its archive for macOS arm64 (Apple chip) has not been tested yet.
+Download a versioned archive from [GitHub Releases](https://github.com/Nobi004/driftgate/releases). The latest release is **v0.2.0**, with archives for Linux and macOS (amd64 and arm64) and Windows (amd64). This README describes the prerelease **v0.4.0-rc.4**, which has the same archives. Its archive for macOS arm64 (Apple chip) has not been tested yet.
 
 Archives contain `driftgate` (`driftgate.exe` on Windows), `LICENSE` and `THIRD_PARTY_NOTICES.txt`; no Go runtime is required. Download the matching `SHA256SUMS` from the same release. On Linux, use `sha256sum --ignore-missing -c SHA256SUMS`; on macOS compare `shasum -a 256 ARCHIVE` with its entry; on Windows compare `Get-FileHash ARCHIVE -Algorithm SHA256` with its entry. Stop if they differ. Checksums detect corruption; obtain both files from the trusted release page.
 
@@ -77,7 +77,7 @@ with the [GitHub CLI](https://cli.github.com):
 gh attestation verify ARCHIVE \
   --repo Nobi004/driftgate \
   --signer-workflow Nobi004/driftgate/.github/workflows/release-build.yml \
-  --source-ref refs/tags/v0.4.0-rc.3
+  --source-ref refs/tags/v0.4.0-rc.4
 ```
 
 It must succeed before you run the program. Use the version you downloaded in the
@@ -104,7 +104,7 @@ go build -o driftgate.exe .
 ### With Go
 
 ```bash
-go install github.com/nobi004/driftgate@v0.4.0-rc.3
+go install github.com/nobi004/driftgate@v0.4.0-rc.4
 ```
 
 Do not use `@latest`: it installs v0.2.0, which does not match this README.
@@ -665,9 +665,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: Nobi004/driftgate@v0.4.0-rc.3
+      - uses: Nobi004/driftgate@v0.4.0-rc.4
         with:
-          version: v0.4.0-rc.3
+          version: v0.4.0-rc.4
           suite: .driftgate/suite.yaml
           baseline: .driftgate/baseline.json
           provider-key-env: GROQ_API_KEY
@@ -707,9 +707,9 @@ strategy:
   matrix:
     suite: [support, billing]
 steps:
-  - uses: Nobi004/driftgate@v0.4.0-rc.3
+  - uses: Nobi004/driftgate@v0.4.0-rc.4
     with:
-      version: v0.4.0-rc.3
+      version: v0.4.0-rc.4
       suite: .driftgate/${{ matrix.suite }}.yaml
       artifact-name: driftgate-${{ matrix.suite }}
 ```
@@ -751,7 +751,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.26.12'
-      - run: go install github.com/nobi004/driftgate@v0.4.0-rc.3
+      - run: go install github.com/nobi004/driftgate@v0.4.0-rc.4
       - run: driftgate validate .driftgate/suite.yaml
       - run: driftgate run .driftgate/suite.yaml --tag smoke --output artifacts/run.json --junit artifacts/junit.xml --compare .driftgate/baseline.json
         env:

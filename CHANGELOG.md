@@ -2,7 +2,7 @@
 
 The main changes in each version. The release notes have the details.
 
-## v0.4.0 (not released yet; `v0.4.0-rc.3` is a prerelease of 2026-12-29)
+## v0.4.0 (not released yet; `v0.4.0-rc.4` is a prerelease of 2026-12-29)
 
 [Release notes](docs/releases/v0.4-release-notes.md) ·
 [How to move to v0.4.0](docs/MIGRATION_V0.4.md)
@@ -44,7 +44,8 @@ The main changes in each version. The release notes have the details.
   the log, the reports and the pull request comment.
 - `driftgate version` and run reports show the real version after `go install`.
 
-`v0.4.0-rc.1` and `v0.4.0-rc.2` were earlier candidates and were never published.
+`v0.4.0-rc.3` is an earlier prerelease. `v0.4.0-rc.1` and `v0.4.0-rc.2` were never
+published.
 
 ## v0.3.0-rc.1 (2026-12-19, prerelease)
 
