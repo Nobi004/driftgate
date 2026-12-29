@@ -45,7 +45,8 @@ To build a candidate, or to run one failed target again, see
 
 ## Live Provider Verification
 
-Record only provider/model combinations that were actually tested.
+Record only provider/model combinations that were actually tested. Run them with the
+[Live checks workflow](RELEASING.md#check-real-models).
 
 | Provider | Model | Date | Command | Result | Notes |
 | --- | --- | --- | --- | --- | --- |
