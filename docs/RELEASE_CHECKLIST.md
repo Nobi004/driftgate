@@ -4,10 +4,10 @@ Use this checklist before publishing a public release.
 
 Follow the [release-ready improvement plan](RELEASE_READY_IMPROVEMENT_PLAN.md) for work order, owners, acceptance criteria, and candidate versus stable-launch gates. Record evidence against the exact candidate commit and distributed binaries; do not check items based only on a plan or a prior development run.
 
-The next release is **v0.4.0**. Its candidate
-[v0.4.0-rc.4](https://github.com/Nobi004/driftgate/releases/tag/v0.4.0-rc.4) is
-published, but no box is checked against it yet. Tick a box only for the exact candidate commit, and record the proof in a
-new evidence file. Earlier records: [v0.4.0-rc.1](releases/v0.4-evidence.md),
+This is a template: the boxes stay empty here. For each version, tick a box only for the
+exact tagged commit and record the proof in a new evidence file. A published version
+cannot be changed, so its record is added to `main` after the release.
+Earlier records: [v0.4.0-rc.1](releases/v0.4-evidence.md),
 [v0.3.0](releases/v0.3-evidence.md), [v0.2.0](releases/v0.2-evidence.md).
 
 To build a candidate, or to run one failed target again, see
@@ -52,7 +52,7 @@ Record only provider/model combinations that were actually tested. Run them with
 | Provider | Model | Date | Command | Result | Notes |
 | --- | --- | --- | --- | --- | --- |
 | groq | `openai/gpt-oss-20b` | 2026-12-29 | [Live checks](https://github.com/Nobi004/driftgate/actions/runs/52496157677) | **Pass**, 2/2 | Plain and structured answers, commit `1f52c5d` |
-| anthropic | | | | **Unverified** | No key available yet |
+| anthropic | | | | **Unverified** | No key available. v0.4.0 is released without this check, and its notes say so. |
 | openai-compatible | `openai/gpt-oss-20b` at `api.groq.com/openai/v1` | 2026-12-29 | [Live checks](https://github.com/Nobi004/driftgate/actions/runs/52520648349) | **Pass**, 2/2 | Plain and structured answers, commit `f00b76f`. No other endpoint was checked. |
 | ollama | `llama3.2` | 2026-12-29 | [Live checks](https://github.com/Nobi004/driftgate/actions/runs/52496162635) | **Pass**, 2/2 | Plain and structured answers, Ollama 0.40.26, commit `1f52c5d` |
 | http | local application in front of `llama3.2` | 2026-12-29 | [Live checks](https://github.com/Nobi004/driftgate/actions/runs/52496162635) | **Pass**, 1/1 | Plain answer, commit `1f52c5d` |
@@ -61,6 +61,9 @@ Tests against local fixtures do not count as live checks. Results for v0.3.0 are
 [its evidence](releases/v0.3-evidence.md#live-provider-verification).
 
 ## Pilot Feedback Gate
+
+Required for v1.0. Pilots use a published v0.x version, so the first three boxes do not
+hold back v0.4.0. The last three apply to every release.
 
 - [ ] Five testers run `driftgate demo`.
 - [ ] At least four can explain the intentional regression within five minutes.

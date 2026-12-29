@@ -256,7 +256,7 @@ Uses smaller, cheaper models for testing (like Claude Haiku) while validating be
 
 ```bash
 # Install
-go install github.com/nobi004/driftgate@v0.4.0-rc.4
+go install github.com/nobi004/driftgate@v0.4.0
 
 # Choose a provider and set its key
 export GROQ_API_KEY=gsk_your-key-here
