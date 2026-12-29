@@ -2,22 +2,13 @@ package e2e
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 )
 
 // The program contains other projects' code, and their licenses require the
-// notices to be passed on with it.
-func TestThirdPartyNoticesAreCurrent(t *testing.T) {
-	command := exec.Command("go", "run", "./scripts/notices", "-check")
-	command.Dir = ".."
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, output)
-	}
-}
-
-// Packaging sets DRIFTGATE_TEST_BINARY to the program in the extracted archive.
+// notices to be passed on with it. Packaging sets DRIFTGATE_TEST_BINARY to the
+// program in the extracted archive. The Lint job checks that the file is current.
 func TestArchiveContainsLicenses(t *testing.T) {
 	program := os.Getenv("DRIFTGATE_TEST_BINARY")
 	if program == "" {
