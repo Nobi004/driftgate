@@ -11,6 +11,28 @@ This builds all five targets and assembles the release files as `v0.0.0-preview`
 It creates no draft. It does sign public build records, but for a branch, so they are
 never accepted as a release.
 
+## Check real models
+
+The [Live checks workflow](../.github/workflows/live-checks.yml) sends at most two
+short requests to each provider, without retries: a plain answer and an answer that
+must follow a schema. It fails if a key appears in the output or the report. Ollama
+and a small HTTP application run on GitHub's machine and need no key.
+
+Once, add the keys as repository secrets. Each command asks for the value, so the key
+is not stored in the shell history:
+
+```bash
+gh secret set ANTHROPIC_API_KEY
+gh secret set GROQ_API_KEY
+gh secret set OPENAI_API_KEY
+```
+
+`OPENAI_API_KEY` is sent to the OpenAI-compatible endpoint chosen when you start the
+workflow. Set a spending limit at each provider first.
+
+Then open **Actions > Live checks > Run workflow** on `main`. Copy the `PASS` lines
+into the table in the [release checklist](RELEASE_CHECKLIST.md#live-provider-verification).
+
 ## Release
 
 1. Finish the open items in the [release checklist](RELEASE_CHECKLIST.md).
