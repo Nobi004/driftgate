@@ -47,8 +47,8 @@ into the table in the [release checklist](RELEASE_CHECKLIST.md#live-provider-ver
 3. Tag the commit on `main` and push the tag:
 
    ```bash
-   git tag v0.4.0-rc.5
-   git push origin v0.4.0-rc.5
+   git tag v0.4.1-rc.1
+   git push origin v0.4.1-rc.1
    ```
 
 4. Check the draft's files and notes, then publish it.

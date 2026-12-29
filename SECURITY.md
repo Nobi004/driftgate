@@ -19,8 +19,8 @@ Until v1.0, only the newest release gets security fixes.
 
 | Version | Security fixes |
 | --- | --- |
-| v0.4.x, including v0.4.0-rc.4 | Yes, in the next version |
-| v0.3.0-rc.1 and earlier | No; move to v0.4.0-rc.4 or later |
+| v0.4.x | Yes, in the next version |
+| Earlier versions, and v0.4.0 candidates (`-rc.N`) | No; move to v0.4.0 or later |
 
 v0.4.0 fixes security problems that earlier versions have. See its
 [release notes](docs/releases/v0.4-release-notes.md).
