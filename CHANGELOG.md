@@ -40,6 +40,8 @@ The main changes in each version. The release notes have the details.
 - Only rate limits, server errors and network errors are retried.
 - The GitHub Action can start its scripts on Linux and macOS.
 - A changed prompt no longer blocks a comparison.
+- A refused baseline names the changed test and explains how to accept a new one, in
+  the log, the reports and the pull request comment.
 
 `v0.4.0-rc.1` and `v0.4.0-rc.2` were earlier candidates and were never published.
 

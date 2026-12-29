@@ -91,7 +91,20 @@ var runCmd = &cobra.Command{
 				return RuntimeError{Code: 2, Err: checkErr}
 			}
 			if comparison.Status == baselinepkg.StatusIncompatible {
-				return RuntimeError{Code: 2, Err: fmt.Errorf("baseline incompatible: %v", comparison.Differences)}
+				if err := writeComparisonJSON(compareOutputPath, comparison); err != nil {
+					return RuntimeError{Code: 3, Err: err}
+				}
+				if err := writeComparisonMarkdown(compareMarkdownPath, comparison); err != nil {
+					return RuntimeError{Code: 3, Err: err}
+				}
+				// With --output - only the run JSON may go to stdout.
+				out := cmd.OutOrStdout()
+				if outputPath == "-" {
+					out = cmd.ErrOrStderr()
+				}
+				printComparison(out, comparison)
+				fmt.Fprintf(out, incompatibleBaselineHelp, comparePath)
+				return RuntimeError{Code: 2, Err: fmt.Errorf("the suite does not match the accepted baseline")}
 			}
 		}
 		run, err := r.ExecutePlan(cmd.Context(), resolved, runner.RunOptions{
@@ -141,7 +154,7 @@ var runCmd = &cobra.Command{
 			if outputPath == "-" {
 				fmt.Fprintf(cmd.ErrOrStderr(), "comparison: %s\n", comparison.Status)
 			} else {
-				printComparison(cmd, comparison)
+				printComparison(cmd.OutOrStdout(), comparison)
 			}
 			if code := baselinepkg.ExitCodeForComparison(comparison); code != 0 {
 				return RuntimeError{Code: code, Err: fmt.Errorf("comparison %s", comparison.Status)}

@@ -175,6 +175,10 @@ runs:
                 body += `| \`${cell(diff.code)}\` | ${cell(diff.case_id)} | ${cell(diff.message)} |\n`;
               }
             }
+            if (comparison.status === 'incompatible') {
+              body += '\nThe suite does not match the accepted baseline, so the gate cannot compare them. ';
+              body += 'If this change is intended, accept a new baseline and commit it. The job log shows how.\n';
+            }
           } catch (error) {
             try {
               const run = JSON.parse(fs.readFileSync(`${dir}/run.json`, 'utf8'));

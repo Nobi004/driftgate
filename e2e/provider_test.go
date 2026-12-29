@@ -3,11 +3,13 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
 	"regexp"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -177,5 +179,71 @@ func TestEnvFileLoadsOnlyDocumentedSettings(t *testing.T) {
 
 	if out := run(t, dir, 0, "validate", "suite.yaml"); !bytes.Contains(out, []byte("UNRELATED_SETTING")) {
 		t.Errorf("validate must apply the same rule: %s", out)
+	}
+}
+
+// TestIncompatibleBaselineIsExplained checks that a changed suite is refused
+// with the name of the changed test, a way forward and a written report, and
+// still without sending a request.
+func TestIncompatibleBaselineIsExplained(t *testing.T) {
+	dir := t.TempDir()
+	server := newRecorder(t)
+	config := compatibleSuite(server.URL)
+	put(t, dir, "suite.yaml", config)
+	run(t, dir, 0, "run", "suite.yaml", "--output", "run.json")
+	run(t, dir, 0, "baseline", "accept", "run.json", "--path", "baseline.json")
+	accepted := read(t, dir, "baseline.json")
+	var baseline struct {
+		Cases []struct {
+			ID string `json:"id"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(accepted, &baseline); err != nil || len(baseline.Cases) == 0 {
+		t.Fatalf("no cases in the baseline: %v", err)
+	}
+	id := baseline.Cases[0].ID
+	changed := strings.Replace(config, "type: contains", "type: equals", 1)
+	if changed == config {
+		t.Fatal("the suite did not change")
+	}
+	put(t, dir, "suite.yaml", changed)
+	server.take()
+
+	out := string(run(t, dir, 2, "run", "suite.yaml", "--compare", "baseline.json",
+		"--compare-output", "out/comparison.json", "--compare-markdown", "out/comparison.md"))
+	for _, want := range []string{"comparison: incompatible", "assertions_changed (" + id + ")", "driftgate baseline accept", "--force"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output does not contain %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "0x") {
+		t.Errorf("output contains a memory address:\n%s", out)
+	}
+	var report struct {
+		Status      string `json:"status"`
+		Differences []struct {
+			Code   string `json:"code"`
+			CaseID string `json:"case_id"`
+		} `json:"differences"`
+	}
+	if err := json.Unmarshal(read(t, dir, "out/comparison.json"), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Status != "incompatible" || len(report.Differences) != 1 || report.Differences[0].Code != "assertions_changed" || report.Differences[0].CaseID != id {
+		t.Errorf("report = %+v", report)
+	}
+	if !strings.Contains(string(read(t, dir, "out/comparison.md")), "assertions_changed") {
+		t.Error("the Markdown report does not name the difference")
+	}
+
+	stdout, err := command(t.Context(), dir, "run", "suite.yaml", "--compare", "baseline.json", "--output", "-").Output()
+	if err == nil || len(stdout) != 0 {
+		t.Errorf("--output - must keep stdout for JSON, got %q (%v)", stdout, err)
+	}
+	if got := len(server.take()); got != 0 {
+		t.Errorf("requests = %d, want none before the refusal", got)
+	}
+	if !bytes.Equal(read(t, dir, "baseline.json"), accepted) {
+		t.Error("the baseline changed")
 	}
 }

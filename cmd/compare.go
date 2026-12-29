@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -49,7 +50,7 @@ var compareCmd = &cobra.Command{
 				return RuntimeError{Code: 3, Err: err}
 			}
 		}
-		printComparison(cmd, comparison)
+		printComparison(cmd.OutOrStdout(), comparison)
 		if code := baselinepkg.ExitCodeForComparison(comparison); code != 0 {
 			return RuntimeError{Code: code, Err: fmt.Errorf("comparison %s", comparison.Status)}
 		}
@@ -65,14 +66,24 @@ func init() {
 	compareCmd.Flags().Bool("allow-case-changes", false, "allow added or removed cases")
 }
 
-func printComparison(cmd *cobra.Command, comparison *baselinepkg.ComparisonArtifact) {
-	fmt.Fprintf(cmd.OutOrStdout(), "comparison: %s\n", comparison.Status)
+// incompatibleBaselineHelp takes the baseline path.
+const incompatibleBaselineHelp = `
+The suite or its settings no longer match the accepted baseline, so no tests ran.
+If you did not intend this change, undo it. If you did, accept a new baseline:
+  1. Run the suite with the same options, but without --compare and with --output run.json.
+  2. Review the result.
+  3. driftgate baseline accept run.json --path "%s" --force
+
+`
+
+func printComparison(out io.Writer, comparison *baselinepkg.ComparisonArtifact) {
+	fmt.Fprintf(out, "comparison: %s\n", comparison.Status)
 	for _, diff := range comparison.Differences {
 		if diff.CaseID != nil {
-			fmt.Fprintf(cmd.OutOrStdout(), "- %s (%s): %s\n", diff.Code, *diff.CaseID, diff.Message)
+			fmt.Fprintf(out, "- %s (%s): %s\n", diff.Code, *diff.CaseID, diff.Message)
 			continue
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "- %s: %s\n", diff.Code, diff.Message)
+		fmt.Fprintf(out, "- %s: %s\n", diff.Code, diff.Message)
 	}
 }
 
