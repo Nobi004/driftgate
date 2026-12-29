@@ -129,6 +129,34 @@ func TestAssembleRelease(t *testing.T) {
 			t.Error("assembled packages of another version")
 		}
 	})
+	// GitHub sometimes has no Apple-chip Mac. A candidate may then include that
+	// archive without a native test. A final release may not, and no other
+	// target may.
+	for _, tc := range []struct {
+		name, version, untested string
+		want                    bool
+	}{
+		{"untested arm Mac in a candidate", "v0.4.0-rc.3", "darwin-arm64", true},
+		{"untested arm Mac in a release", "v0.4.0", "darwin-arm64", false},
+		{"other untested target", "v0.4.0-rc.3", "linux-arm64", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			packages := fakePackages(t, all...)
+			for _, target := range all {
+				name := "package-" + target + "/evidence-" + target + ".json"
+				evidence := strings.Replace(string(read(t, packages, name)), `"version":"v0.4.0"`, `"version":"`+tc.version+`"`, 1)
+				if target == tc.untested {
+					evidence = strings.Replace(evidence, `"native_e2e":"passed"`, `"native_e2e":"not run"`, 1)
+				}
+				put(t, packages, name, evidence)
+			}
+			_, message, passed := assemble(t, packages, tc.version)
+			if passed != tc.want || !strings.Contains(message, tc.untested) {
+				t.Errorf("passed=%v, want %v, and the message must name %s:\n%s", passed, tc.want, tc.untested, message)
+			}
+		})
+	}
 	t.Run("changed archive", func(t *testing.T) {
 		t.Parallel()
 		packages := fakePackages(t, all...)

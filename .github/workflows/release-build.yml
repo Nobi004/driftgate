@@ -4,6 +4,11 @@ name: Release Candidate
 # rehearsal: it does everything except create the draft. See docs/RELEASING.md.
 on:
   workflow_dispatch:
+    inputs:
+      skip-arm-mac-test:
+        description: Build the Apple-chip Mac archive without testing it, as a candidate does
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
@@ -38,7 +43,12 @@ jobs:
           - {runner: ubuntu-24.04, os: linux, arch: amd64}
           - {runner: ubuntu-24.04-arm, os: linux, arch: arm64}
           - {runner: macos-15-intel, os: darwin, arch: amd64}
-          - {runner: macos-15, os: darwin, arch: arm64}
+          # GitHub sometimes has no free Apple-chip Mac. A candidate builds that archive on
+          # Linux without testing it. A final release must test it: assemble-release.ps1
+          # refuses it otherwise.
+          - runner: ${{ (inputs.skip-arm-mac-test || (github.ref_type == 'tag' && contains(github.ref_name, '-rc.'))) && 'ubuntu-24.04' || 'macos-15' }}
+            os: darwin
+            arch: arm64
           - {runner: windows-2022, os: windows, arch: amd64}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,12 +56,14 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Unit, integration, process tests, and vet
+        if: matrix.os != 'darwin' || runner.os == 'macOS'
         shell: pwsh
         run: ./scripts/release-check.ps1
       - name: Race detector
         if: matrix.os == 'linux' && matrix.arch == 'amd64'
         run: go test -race -timeout 180s ./...
       - name: Build and test extracted native archive
+        if: matrix.os != 'darwin' || runner.os == 'macOS'
         shell: pwsh
         env:
           RELEASE_VERSION: ${{ needs.check.outputs.version }}
@@ -61,6 +73,15 @@ jobs:
         run: |
           if ((go env GOHOSTOS) -ne $env:EXPECTED_OS -or (go env GOHOSTARCH) -ne $env:EXPECTED_ARCH) { throw 'Runner target mismatch' }
           ./scripts/package-release.ps1 -Version $env:RELEASE_VERSION -Commit $env:RELEASE_SHA -OutputDir dist
+      - name: Build the archive without testing it
+        if: matrix.os == 'darwin' && runner.os != 'macOS'
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.check.outputs.version }}
+          RELEASE_SHA: ${{ github.sha }}
+          GOOS: ${{ matrix.os }}
+          GOARCH: ${{ matrix.arch }}
+        run: ./scripts/package-release.ps1 -Version $env:RELEASE_VERSION -Commit $env:RELEASE_SHA -OutputDir dist -WithoutNativeTest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.os }}-${{ matrix.arch }}
