@@ -68,9 +68,10 @@ jobs:
             echo "installed a release without a build record"
             exit 1
           fi
-          cat refusal.txt
-          grep "HTTP 404" refusal.txt
-          grep "could not verify where" refusal.txt
+          # Without the prefix, GitHub does not show the expected refusal as an error.
+          sed 's/^::error:://' refusal.txt
+          grep -q "HTTP 404" refusal.txt
+          grep -q "could not verify where" refusal.txt
 
   # Runs the action itself, with a published release and two gates at once.
   action-gate:
@@ -146,6 +147,10 @@ jobs:
             echo "$unformatted"
             exit 1
           fi
+      # The result is the same on every platform, and the check downloads modules
+      # for all of them, so it runs only here.
+      - name: Check the third-party notices
+        run: go run ./scripts/notices -check
       - name: Lint the shell scripts
         run: |
           sudo apt-get update
