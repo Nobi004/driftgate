@@ -18,6 +18,8 @@ The main changes in each version. The release notes have the details.
 - A custom address for a hosted model must come from the command line or the
   workflow, not from the suite.
 
+**Not checked with a real model yet:** Claude and OpenAI-compatible endpoints.
+
 **Security**
 
 - A suite can no longer send a CI secret or a provider key to a host of its choice.

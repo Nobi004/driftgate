@@ -31,7 +31,7 @@ Implemented now:
 - `driftgate run --output PATH` writes a versioned JSON run artifact.
 - `driftgate run --output -` writes JSON to stdout and diagnostics to stderr.
 - Legacy suites without `version` still work, with a migration warning.
-- Supported live providers: `groq`, `anthropic`, `ollama`, `openai-compatible`, and generic `http`.
+- Supported live providers: `groq`, `ollama`, generic `http`, `anthropic`, and `openai-compatible`. The last two are **unverified**: they have not passed a check with a real model yet.
 - Supported assertions: `contains`, `equals`, `regex`, `is_json`, `json_schema`, and `one_of`.
 - Runtime controls now include `--timeout`, `--concurrency`, `--repeat`, `--max-requests`, and `retry.max_retries`.
 - Result cases now distinguish assertion failures from provider/runtime errors.
@@ -58,7 +58,7 @@ Known limitations of the current build:
 
 Not shipped yet:
 
-- Live provider checks for v0.4.0. v0.3.0 was checked against Groq and a local HTTP application only. Claude, OpenAI-compatible endpoints and Ollama have never passed a live check. See the [provider matrix](docs/releases/v0.3-evidence.md#live-provider-verification).
+- Live checks of Claude and OpenAI-compatible endpoints. Neither has ever passed one. Groq, Ollama and an HTTP application passed on 2026-12-29. See the [live check results](docs/RELEASE_CHECKLIST.md#live-provider-verification).
 - External pilot evidence. No third-party repository has yet run a sustained release gate.
 
 ## Install
@@ -814,7 +814,7 @@ driftgate/
 
 ## Roadmap
 
-Next is v0.4.0. It still needs live provider checks and a new release candidate;
+Next is v0.4.0. It still needs live checks of the last two providers and a new release candidate;
 see the [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## License

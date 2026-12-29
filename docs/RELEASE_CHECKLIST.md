@@ -50,11 +50,11 @@ Record only provider/model combinations that were actually tested. Run them with
 
 | Provider | Model | Date | Command | Result | Notes |
 | --- | --- | --- | --- | --- | --- |
-| groq | | | | Not run | |
-| anthropic | | | | Not run | |
-| openai-compatible | | | | Not run | |
-| ollama | | | | Not run | |
-| http | | | | Not run | |
+| groq | `openai/gpt-oss-20b` | 2026-12-29 | [Live checks](https://github.com/Nobi004/driftgate/actions/runs/52496157677) | **Pass**, 2/2 | Plain and structured answers, commit `1f52c5d` |
+| anthropic | | | | **Unverified** | No key available yet |
+| openai-compatible | | | | **Unverified** | No key available yet |
+| ollama | `llama3.2` | 2026-12-29 | [Live checks](https://github.com/Nobi004/driftgate/actions/runs/52496162635) | **Pass**, 2/2 | Plain and structured answers, Ollama 0.40.26, commit `1f52c5d` |
+| http | local application in front of `llama3.2` | 2026-12-29 | [Live checks](https://github.com/Nobi004/driftgate/actions/runs/52496162635) | **Pass**, 1/1 | Plain answer, commit `1f52c5d` |
 
 Tests against local fixtures do not count as live checks. Results for v0.3.0 are in
 [its evidence](releases/v0.3-evidence.md#live-provider-verification).
