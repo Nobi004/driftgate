@@ -29,11 +29,12 @@ is not stored in the shell history:
 ```bash
 gh secret set ANTHROPIC_API_KEY
 gh secret set GROQ_API_KEY
-gh secret set OPENAI_API_KEY
 ```
 
-`OPENAI_API_KEY` is sent to the OpenAI-compatible endpoint chosen when you start the
-workflow. Set a spending limit at each provider first.
+The OpenAI-compatible check uses Groq's OpenAI-compatible endpoint and `GROQ_API_KEY`
+by default. To check another endpoint, add its key as `OPENAI_API_KEY` and enter its
+address and model when you start the workflow. That key is then sent to that address.
+Set a spending limit at each provider first.
 
 Then open **Actions > Live checks > Run workflow** on `main`. Copy the `PASS` lines
 into the table in the [release checklist](RELEASE_CHECKLIST.md#live-provider-verification).
