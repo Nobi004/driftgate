@@ -69,7 +69,7 @@ func CompareContract(base, candidate *result.RunArtifact, opts CompareOptions) (
 		comparison.add("policy_changed", "policy differs from accepted baseline", nil)
 	}
 	if base.Target.TargetHash != candidate.Target.TargetHash && !opts.AllowTargetChange {
-		comparison.add("target_changed", "target hash differs between baseline and candidate", nil)
+		comparison.add("target_changed", "the provider, model, endpoint or request settings changed", nil)
 	}
 
 	baseCases := casesByID(base.Cases)
@@ -84,10 +84,10 @@ func CompareContract(base, candidate *result.RunArtifact, opts CompareOptions) (
 			continue
 		}
 		if baseCase.PromptHash != candidateCase.PromptHash {
-			comparison.add("prompt_changed", "case prompt hash changed", &id)
+			comparison.add("prompt_changed", "the prompt of this case changed", &id)
 		}
 		if baseCase.AssertionHash != candidateCase.AssertionHash {
-			comparison.add("assertions_changed", "case assertion hash changed", &id)
+			comparison.add("assertions_changed", "the assertions of this case changed", &id)
 		}
 	}
 	if !opts.AllowCaseChanges {
@@ -206,7 +206,7 @@ func compare(base, candidate *result.RunArtifact, opts CompareOptions) (*Compari
 		comparison.add("policy_changed", "policy differs from accepted baseline", nil)
 	}
 	if base.Target.TargetHash != candidate.Target.TargetHash && !opts.AllowTargetChange {
-		comparison.add("target_changed", "target hash differs between baseline and candidate", nil)
+		comparison.add("target_changed", "the provider, model, endpoint or request settings changed", nil)
 	}
 	if candidate.Summary.Errored > 0 || candidate.Summary.Canceled > 0 {
 		comparison.add("candidate_error", "candidate run contains execution errors or cancellations", nil)
@@ -224,10 +224,10 @@ func compare(base, candidate *result.RunArtifact, opts CompareOptions) (*Compari
 			continue
 		}
 		if baseCase.PromptHash != candidateCase.PromptHash {
-			comparison.add("prompt_changed", "case prompt hash changed", &id)
+			comparison.add("prompt_changed", "the prompt of this case changed", &id)
 		}
 		if baseCase.AssertionHash != candidateCase.AssertionHash {
-			comparison.add("assertions_changed", "case assertion hash changed", &id)
+			comparison.add("assertions_changed", "the assertions of this case changed", &id)
 		}
 		if candidateCase.Status == result.StatusError || candidateCase.Status == result.StatusCanceled {
 			comparison.add("case_error", "candidate case has an execution error or cancellation", &id)

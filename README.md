@@ -274,6 +274,14 @@ A changed prompt does not block a comparison. The comparison reports
 candidate behaviour is unchanged. A changed assertion, a changed target, a
 changed policy and a changed suite are incompatible and block the comparison.
 
+When you change a test on purpose, accept a new baseline. Run the suite without
+`--compare`, review the result, then replace the baseline:
+
+```bash
+driftgate run .driftgate/suite.yaml --output artifacts/run.json
+driftgate baseline accept artifacts/run.json --path .driftgate/baseline.json --force
+```
+
 ### `demo`
 
 Run the no-key recorded demo:

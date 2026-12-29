@@ -146,3 +146,43 @@ const script = new AsyncFunction('github', 'context', 'require', fs.readFileSync
 		}
 	}
 }
+
+// TestActionCommentExplainsAnIncompatibleBaseline checks that the comment names
+// the changed test and says what to do, and that other verdicts do not say it.
+func TestActionCommentExplainsAnIncompatibleBaseline(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("Node.js is not installed")
+	}
+	dir := t.TempDir()
+	put(t, dir, "script.js", actionStepNamed(t, "Comment on pull request").With["script"])
+	put(t, dir, "main.js", `
+const fs = require('fs');
+let written = '';
+const github = { rest: { issues: {
+  listComments: async () => ({ data: [] }),
+  createComment: async ({ body }) => { written = body; },
+} } };
+const context = { repo: { owner: 'o', repo: 'r' }, issue: { number: 1 } };
+const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+new AsyncFunction('github', 'context', 'require', fs.readFileSync('script.js', 'utf8'))(github, context, require)
+  .then(() => console.log(written));
+`)
+	const hint = "accept a new baseline"
+	for status, want := range map[string]bool{"incompatible": true, "fail": false, "pass": false} {
+		put(t, dir, "artifacts/comparison.json", `{"status":"`+status+`","differences":[{"code":"assertions_changed","case_id":"refund","message":"changed"}]}`)
+		command := exec.Command(node, "main.js")
+		command.Dir = dir
+		output, err := command.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v\n%s", err, output)
+		}
+		body := string(output)
+		if !strings.Contains(body, "Comparison: **"+status+"**") || !strings.Contains(body, "| refund |") {
+			t.Errorf("%s: the comment does not name the difference:\n%s", status, body)
+		}
+		if strings.Contains(body, hint) != want {
+			t.Errorf("%s: advice shown = %v, want %v:\n%s", status, !want, want, body)
+		}
+	}
+}

@@ -43,7 +43,7 @@ var demoCmd = &cobra.Command{
 		fmt.Fprintln(cmd.OutOrStdout(), "\nCandidate")
 		report.PrintRun(cmd.OutOrStdout(), candidate)
 		fmt.Fprintln(cmd.OutOrStdout())
-		printComparison(cmd, comparison)
+		printComparison(cmd.OutOrStdout(), comparison)
 		fmt.Fprintln(cmd.OutOrStdout(), "\nIn a normal live release gate, this candidate regression would exit 1.")
 
 		if outputDir != "" {
