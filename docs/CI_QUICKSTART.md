@@ -1,6 +1,6 @@
 # CI with a Pinned DriftGate Release
 
-Use this recipe after the selected release assets are published and verified. `v0.4.0` below is not released yet. Replace it with the published version you reviewed, v0.4.0 or later, and commit that choice.
+This recipe uses the prerelease `v0.4.0-rc.3`. You can replace it with a later published version that you reviewed. Commit that choice.
 
 First run a representative suite locally and accept its passing live artifact:
 
@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      DRIFTGATE_VERSION: v0.4.0
+      DRIFTGATE_VERSION: v0.4.0-rc.3
       DRIFTGATE_NO_ENV_FILE: "1" # read settings from the workflow only
     steps:
       - uses: actions/checkout@v7

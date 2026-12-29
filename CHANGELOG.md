@@ -2,7 +2,7 @@
 
 The main changes in each version. The release notes have the details.
 
-## v0.4.0 (not released yet)
+## v0.4.0 (not released yet; `v0.4.0-rc.3` is a prerelease of 2026-12-29)
 
 [Release notes](docs/releases/v0.4-release-notes.md) ·
 [How to move to v0.4.0](docs/MIGRATION_V0.4.md)
