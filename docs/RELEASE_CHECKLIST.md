@@ -53,7 +53,7 @@ Record only provider/model combinations that were actually tested. Run them with
 | --- | --- | --- | --- | --- | --- |
 | groq | `openai/gpt-oss-20b` | 2026-12-29 | [Live checks](https://github.com/Nobi004/driftgate/actions/runs/52496157677) | **Pass**, 2/2 | Plain and structured answers, commit `1f52c5d` |
 | anthropic | | | | **Unverified** | No key available yet |
-| openai-compatible | | | | **Unverified** | No key available yet |
+| openai-compatible | `openai/gpt-oss-20b` at `api.groq.com/openai/v1` | 2026-12-29 | [Live checks](https://github.com/Nobi004/driftgate/actions/runs/52520648349) | **Pass**, 2/2 | Plain and structured answers, commit `f00b76f`. No other endpoint was checked. |
 | ollama | `llama3.2` | 2026-12-29 | [Live checks](https://github.com/Nobi004/driftgate/actions/runs/52496162635) | **Pass**, 2/2 | Plain and structured answers, Ollama 0.40.26, commit `1f52c5d` |
 | http | local application in front of `llama3.2` | 2026-12-29 | [Live checks](https://github.com/Nobi004/driftgate/actions/runs/52496162635) | **Pass**, 1/1 | Plain answer, commit `1f52c5d` |
 
