@@ -32,7 +32,7 @@ To build a candidate, or to run one failed target again, see
 - [ ] Linux amd64 binary built and smoke-tested.
 - [ ] Linux arm64 binary built and smoke-tested.
 - [ ] macOS amd64 binary built and smoke-tested.
-- [ ] macOS arm64 binary built and smoke-tested.
+- [ ] macOS arm64 binary built and smoke-tested. A candidate only builds it and says so in its notes.
 - [ ] Windows amd64 binary built and smoke-tested.
 - [ ] SHA-256 checksums generated.
 - [ ] Every archive has a build record that `action/verify.sh` accepts for the tag.

@@ -41,7 +41,7 @@ The main changes in each version. The release notes have the details.
 - The GitHub Action can start its scripts on Linux and macOS.
 - A changed prompt no longer blocks a comparison.
 
-`v0.4.0-rc.1` was an earlier candidate and was never published.
+`v0.4.0-rc.1` and `v0.4.0-rc.2` were earlier candidates and were never published.
 
 ## v0.3.0-rc.1 (2026-12-19, prerelease)
 

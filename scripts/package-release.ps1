@@ -1,7 +1,9 @@
 param(
   [Parameter(Mandatory=$true)][ValidatePattern('^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$')][string]$Version,
   [Parameter(Mandatory=$true)][ValidatePattern('^[a-f0-9]{40}(-dirty)?$')][string]$Commit,
-  [string]$OutputDir = '.release-check/packages'
+  [string]$OutputDir = '.release-check/packages',
+  # Builds for GOOS and GOARCH without running the program. The evidence says so.
+  [switch]$WithoutNativeTest
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -16,7 +18,7 @@ try {
   }
   $targetOS = go env GOOS
   $targetArch = go env GOARCH
-  if ($targetOS -ne (go env GOHOSTOS) -or $targetArch -ne (go env GOHOSTARCH)) { throw 'Packaging requires native execution on the target OS/architecture' }
+  if (-not $WithoutNativeTest -and ($targetOS -ne (go env GOHOSTOS) -or $targetArch -ne (go env GOHOSTARCH))) { throw 'Packaging requires native execution on the target OS/architecture' }
   $name = "driftgate-$Version-$targetOS-$targetArch"
   $dir = Join-Path $OutputDir $name
   if (Test-Path -LiteralPath $dir) { throw "Refusing to overwrite $dir" }
@@ -47,19 +49,33 @@ try {
     Invoke-Checked { tar -czf $archive -C $stage $binaryName LICENSE THIRD_PARTY_NOTICES.txt }
     Invoke-Checked { tar -xzf $archive -C $extract }
   }
-  $env:DRIFTGATE_TEST_BINARY = Join-Path $extract $binaryName
-  $metadata = & $env:DRIFTGATE_TEST_BINARY version
-  if ($LASTEXITCODE -ne 0 -or ($metadata -join ' ') -notmatch [regex]::Escape($Version) -or ($metadata -join ' ') -notmatch [regex]::Escape($Commit)) { throw 'Packaged binary metadata mismatch' }
-  Invoke-Checked { go test -count=1 -timeout 120s -v ./e2e }
+  $packaged = Join-Path $extract $binaryName
+  if ($WithoutNativeTest) {
+    $metadata = go version -m $packaged
+    $text = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($packaged))
+    if ($LASTEXITCODE -ne 0 -or $metadata -notcontains "`tbuild`tGOOS=$targetOS" -or $metadata -notcontains "`tbuild`tGOARCH=$targetArch" -or
+      -not $text.Contains($Version) -or -not $text.Contains($Commit)) { throw 'Packaged binary metadata mismatch' }
+    foreach ($file in 'LICENSE', 'THIRD_PARTY_NOTICES.txt') {
+      if ((Get-FileHash -LiteralPath $file).Hash -ne (Get-FileHash -LiteralPath (Join-Path $extract $file)).Hash) { throw "The archive has a different $file" }
+    }
+    $metadata = "$($metadata[0] -replace '^.*: ') $targetOS/$targetArch"
+    $nativeTest = 'not run'
+  } else {
+    $env:DRIFTGATE_TEST_BINARY = $packaged
+    $metadata = & $packaged version
+    if ($LASTEXITCODE -ne 0 -or ($metadata -join ' ') -notmatch [regex]::Escape($Version) -or ($metadata -join ' ') -notmatch [regex]::Escape($Commit)) { throw 'Packaged binary metadata mismatch' }
+    Invoke-Checked { go test -count=1 -timeout 120s -v ./e2e }
+    $nativeTest = 'passed'
+  }
   $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
   "$hash  $(Split-Path -Leaf $archive)" | Set-Content -LiteralPath (Join-Path $dir "checksums-$targetOS-$targetArch.txt") -Encoding ascii
   [ordered]@{
     version=$Version; commit=$Commit; date=$date; os=$targetOS; arch=$targetArch
-    archive=(Split-Path -Leaf $archive); sha256=$hash; native_e2e='passed'
-    provider_verification='see docs/releases/v0.3-evidence.md for the live provider matrix'
+    archive=(Split-Path -Leaf $archive); sha256=$hash; native_e2e=$nativeTest
+    provider_verification='see docs/RELEASE_CHECKLIST.md for the live provider matrix'
     metadata=($metadata -join ' '); source_manifest_sha256=$sourceDigest
   } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dir "evidence-$targetOS-$targetArch.json") -Encoding ascii
-  Write-Host "Verified native package: $archive"
+  Write-Host "Packaged $archive (native test: $nativeTest)"
 } finally {
   $env:DRIFTGATE_TEST_BINARY = $oldBinary
   $env:CGO_ENABLED = $oldCGO

@@ -11,6 +11,11 @@ This builds all five targets and assembles the release files as `v0.0.0-preview`
 It creates no draft. It does sign public build records, but for a branch, so they are
 never accepted as a release.
 
+A candidate builds the Apple-chip Mac archive on Linux and does not test it, because
+GitHub sometimes has no free Mac of that kind. A final release must test it, and stops if it
+cannot. A rehearsal tests it too, unless you select **Build the Apple-chip Mac archive
+without testing it**. Rehearse with the test before you tag a final release.
+
 ## Check real models
 
 The [Live checks workflow](../.github/workflows/live-checks.yml) sends at most two
@@ -41,8 +46,8 @@ into the table in the [release checklist](RELEASE_CHECKLIST.md#live-provider-ver
 3. Tag the commit on `main` and push the tag:
 
    ```bash
-   git tag v0.4.0-rc.2
-   git push origin v0.4.0-rc.2
+   git tag v0.4.0-rc.3
+   git push origin v0.4.0-rc.3
    ```
 
 4. Check the draft's files and notes, then publish it.
