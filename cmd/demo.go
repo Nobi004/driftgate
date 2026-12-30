@@ -154,7 +154,7 @@ func demoSample(tc config.ResolvedTest, output string) result.SampleResult {
 		message := "assertion passed"
 		if !outcome.Passed {
 			sample.Status = result.StatusFail
-			message = a.Name() + " assertion failed"
+			message = outcome.Message
 			sample.Error = result.Error(result.ErrorAssertion, message)
 		}
 		code := outcome.Code

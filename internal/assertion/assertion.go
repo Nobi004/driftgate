@@ -166,7 +166,7 @@ func (a EqualsAssertion) Assert(actual string) AssertionResult {
 	if passed {
 		return AssertionResult{Passed: true, Message: "equals assertion passed", Code: "assertion_passed"}
 	}
-	return AssertionResult{Passed: false, Message: "equals assertion failed", Code: "assertion_failed"}
+	return failed(a.Name(), expectation(a.Negate, "equal", quoted(a.Value)), actual)
 }
 
 func (a EqualsAssertion) Name() string {
@@ -195,7 +195,7 @@ func (a RegexAssertion) Assert(actual string) AssertionResult {
 	if passed {
 		return AssertionResult{Passed: true, Message: "regex assertion passed", Code: "assertion_passed"}
 	}
-	return AssertionResult{Passed: false, Message: "regex assertion failed", Code: "assertion_failed"}
+	return failed(a.Name(), expectation(a.Negate, "match", "/"+shorten(a.Value)+"/"), actual)
 }
 
 func (a RegexAssertion) Name() string {
@@ -230,7 +230,7 @@ func (a OneOfAssertion) Assert(actual string) AssertionResult {
 	if passed {
 		return AssertionResult{Passed: true, Message: "one_of assertion passed", Code: "assertion_passed"}
 	}
-	return AssertionResult{Passed: false, Message: "one_of assertion failed", Code: "assertion_failed"}
+	return failed(a.Name(), expectation(a.Negate, "be", "one of "+quoted(a.Values...)), actual)
 }
 
 func (a OneOfAssertion) Name() string {
@@ -256,10 +256,10 @@ func (a IsJSONAssertion) Assert(actual string) AssertionResult {
 		if a.Negate {
 			return AssertionResult{Passed: true, Message: "is_json assertion passed", Code: "assertion_passed"}
 		}
-		return AssertionResult{Passed: false, Message: "is_json assertion failed", Code: "assertion_failed"}
+		return failed(a.Name(), whyNotJSON(actual), actual)
 	}
 	if a.Negate {
-		return AssertionResult{Passed: false, Message: "is_json assertion failed", Code: "assertion_failed"}
+		return failed(a.Name(), "expected the answer not to be JSON", actual)
 	}
 	return AssertionResult{Passed: true, Message: "is_json assertion passed", Code: "assertion_passed"}
 }
@@ -281,23 +281,32 @@ func (a IsJSONAssertion) Describe() string {
 type JSONSchemaAssertion struct {
 	Schema *jsonschema.Schema
 	Negate bool
+	// names are the property names the schema declares.
+	names map[string]bool
 }
 
 func (a JSONSchemaAssertion) Assert(actual string) AssertionResult {
-	satisfied := a.satisfied(actual)
-	if satisfied != a.Negate {
+	problem := a.check(actual)
+	if (problem == "") != a.Negate {
 		return AssertionResult{Passed: true, Message: "json_schema assertion passed", Code: "assertion_passed"}
 	}
-	return AssertionResult{Passed: false, Message: "json_schema assertion failed", Code: "assertion_failed"}
+	if a.Negate {
+		problem = "expected the answer not to satisfy the schema"
+	}
+	return failed(a.Name(), problem, actual)
 }
 
-// satisfied reports whether the output satisfies the schema.
-func (a JSONSchemaAssertion) satisfied(actual string) bool {
+// check returns why the answer does not satisfy the schema, or nothing when it
+// does.
+func (a JSONSchemaAssertion) check(actual string) string {
 	value, err := parseStrictJSON(actual)
 	if err != nil {
-		return false
+		return whyNotJSON(actual)
 	}
-	return a.Schema.Validate(value) == nil
+	if err := a.Schema.Validate(value); err != nil {
+		return schemaProblems(err, a.names)
+	}
+	return ""
 }
 
 func (a JSONSchemaAssertion) Name() string {
@@ -352,7 +361,9 @@ func compileJSONSchema(cfg Config) (Assertion, error) {
 	if err != nil {
 		return nil, fmt.Errorf("compile schema: %w", err)
 	}
-	return JSONSchemaAssertion{Schema: schema, Negate: cfg.Negate}, nil
+	names := map[string]bool{}
+	schemaNames(doc, names)
+	return JSONSchemaAssertion{Schema: schema, Negate: cfg.Negate, names: names}, nil
 }
 
 func containsExternalRef(data []byte) bool {
