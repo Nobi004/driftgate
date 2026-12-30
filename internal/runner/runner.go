@@ -265,6 +265,7 @@ func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, inde
 	sampleResult.TokensIn = resp.TokensIn
 	sampleResult.TokensOut = resp.TokensOut
 
+	var failures []string
 	for assertionIndex, a := range tc.Compiled {
 		outcome := a.Assert(resp.Text)
 		assertionStatus := result.StatusPass
@@ -278,9 +279,14 @@ func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, inde
 			if assertionCode == "" {
 				assertionCode = "assertion_failed"
 			}
-			message = safeAssertionMessage(a.Name())
+			// The message quotes the suite, never the answer.
+			message = outcome.Message
+			if message == "" {
+				message = safeAssertionMessage(a.Name())
+			}
+			failures = append(failures, message)
 			sampleResult.Status = result.StatusFail
-			sampleResult.Error = result.Error(result.ErrorAssertion, message)
+			sampleResult.Error = result.Error(result.ErrorAssertion, strings.Join(failures, "; "))
 		}
 		sampleResult.Assertions = append(sampleResult.Assertions, result.AssertionOutcome{
 			Index:   assertionIndex + 1,

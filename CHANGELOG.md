@@ -6,6 +6,9 @@ The main changes in each version. The release notes have the details.
 
 **Changed**
 
+- A failed check says what the suite expected and a safe fact about the answer, such as
+  its length or the JSON path. The answer itself is not quoted. The comparison and the
+  pull request comment carry the same reason.
 - Reports use `schema_version: 2`. Accept every baseline again.
 - A comparison warns, without blocking, when a different model answered than in the
   baseline. The model the server names is now recorded for every model provider.

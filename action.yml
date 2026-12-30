@@ -162,6 +162,10 @@ runs:
           const name = (process.env.DRIFTGATE_ARTIFACT_NAME || 'driftgate-reports').replace(/[^\w. -]/g, '_');
           const title = name === 'driftgate-reports' ? 'DriftGate' : `DriftGate: ${name}`;
           let body = `## ${title}\n\n`;
+          // Reasons quote the suite, which a pull request can change. Keep a
+          // value from adding markup or notifying people.
+          const cell = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
+            .replace(/</g, '&lt;').replace(/@/g, '@\u200b');
           try {
             const comparison = JSON.parse(fs.readFileSync(`${dir}/comparison.json`, 'utf8'));
             body += `Comparison: **${comparison.status}**\n\n`;
@@ -171,7 +175,6 @@ runs:
             } else {
               body += '| Difference | Case | Detail |\n| --- | --- | --- |\n';
               for (const diff of differences) {
-                const cell = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
                 body += `| \`${cell(diff.code)}\` | ${cell(diff.case_id)} | ${cell(diff.message)} |\n`;
               }
             }
@@ -185,6 +188,14 @@ runs:
               const summary = run.summary || {};
               body += `Run verdict: **${run.verdict && run.verdict.passed ? 'pass' : 'fail'}**\n\n`;
               body += `${summary.passed || 0} passed, ${summary.failed || 0} failed, ${summary.errored || 0} errored.\n`;
+              const failed = (run.cases || []).filter((item) => item.status !== 'pass');
+              if (failed.length) {
+                body += '\n| Case | Why |\n| --- | --- |\n';
+                for (const item of failed.slice(0, 20)) {
+                  body += `| ${cell(item.id)} | ${cell(item.error && item.error.message)} |\n`;
+                }
+                if (failed.length > 20) body += `\n${failed.length - 20} more are in the report files.\n`;
+              }
             } catch (innerError) {
               body += 'The gate did not produce a report. Check the job log.\n';
             }

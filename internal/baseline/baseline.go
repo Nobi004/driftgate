@@ -231,15 +231,15 @@ func compare(base, candidate *result.RunArtifact, opts CompareOptions) (*Compari
 			comparison.add("assertions_changed", "the assertions of this case changed", &id)
 		}
 		if candidateCase.Status == result.StatusError || candidateCase.Status == result.StatusCanceled {
-			comparison.add("case_error", "candidate case has an execution error or cancellation", &id)
+			comparison.add("case_error", withReason("candidate case has an execution error or cancellation", candidateCase), &id)
 			continue
 		}
 		if candidateCase.Status == result.StatusFail {
-			comparison.add("case_regressed", "candidate case failed", &id)
+			comparison.add("case_regressed", withReason("candidate case failed", candidateCase), &id)
 			continue
 		}
 		if passRate(candidateCase) < passRate(baseCase) {
-			comparison.add("pass_rate_regressed", "candidate pass rate is lower than baseline", &id)
+			comparison.add("pass_rate_regressed", withReason("candidate pass rate is lower than baseline", candidateCase), &id)
 		}
 	}
 	if !opts.AllowCaseChanges {
@@ -258,6 +258,17 @@ func compare(base, candidate *result.RunArtifact, opts CompareOptions) (*Compari
 
 	comparison.recalculateStatus(base.Config.Policy.MaxRegressedCases)
 	return comparison, nil
+}
+
+// withReason adds why the first sample that did not pass failed, so that the
+// comparison, and the pull request comment made from it, explain themselves.
+func withReason(message string, c result.CaseResult) string {
+	for _, sample := range c.Samples {
+		if sample.Status != result.StatusPass && sample.Error != nil && sample.Error.Message != "" {
+			return message + ": " + sample.Error.Message
+		}
+	}
+	return message
 }
 
 func WriteComparison(path string, comparison *ComparisonArtifact) error {

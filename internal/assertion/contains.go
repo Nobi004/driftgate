@@ -35,11 +35,7 @@ func (a ContainsAssertion) Assert(actual string) AssertionResult {
 			Code:    "assertion_passed",
 		}
 	}
-	return AssertionResult{
-		Passed:  false,
-		Message: fmt.Sprintf("does not contain %q", a.Value),
-		Code:    "assertion_failed",
-	}
+	return failed(a.Name(), expectation(a.Negate, "contain", quoted(a.Value)), actual)
 }
 
 func (a ContainsAssertion) Name() string {
