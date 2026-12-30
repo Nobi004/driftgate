@@ -12,6 +12,9 @@ Ask five consenting developers to use the exact candidate archive. Use synthetic
 6. Ask at least two activated repositories to repeat a meaningful run seven or more days later.
 7. Record setup blockers, diagnosis errors, reasons to keep/remove the tool, and maintainer support time.
 
+Send testers the [Try DriftGate guide](../TRY_IT.md). It covers steps 1 to 4 and asks for the
+answers this table needs.
+
 Use anonymous repository labels in committed aggregate results. Record unsuccessful attempts too. A demo does not count as real activation. There are no completed pilot observations yet.
 
 | Anonymous pilot | Candidate/checksum | Platform | Demo time/result | Real endpoint cases | Deliberate failure | CI enabled | Repeat date/result | Blocker |
