@@ -333,6 +333,8 @@ Examples:
 - [Moving to v0.4.0](docs/MIGRATION_V0.4.md)
 - [Moving to v0.2](docs/MIGRATION_V0.2.md)
 - [Release checklist](docs/RELEASE_CHECKLIST.md)
+- [v0.4.0 release evidence](docs/releases/v0.4.0-evidence.md)
+- [v0.4.0 release notes](docs/releases/v0.4-release-notes.md)
 - [v0.3.0 release evidence](docs/releases/v0.3-evidence.md)
 - [v0.3.0 release notes](docs/releases/v0.3-release-notes.md)
 - [v0.2.0 release evidence](docs/releases/v0.2-evidence.md)

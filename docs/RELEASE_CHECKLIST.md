@@ -7,7 +7,7 @@ Follow the [release-ready improvement plan](RELEASE_READY_IMPROVEMENT_PLAN.md) f
 This is a template: the boxes stay empty here. For each version, tick a box only for the
 exact tagged commit and record the proof in a new evidence file. A published version
 cannot be changed, so its record is added to `main` after the release.
-Earlier records: [v0.4.0-rc.1](releases/v0.4-evidence.md),
+Earlier records: [v0.4.0](releases/v0.4.0-evidence.md), [v0.4.0-rc.1](releases/v0.4-evidence.md),
 [v0.3.0](releases/v0.3-evidence.md), [v0.2.0](releases/v0.2-evidence.md).
 
 To build a candidate, or to run one failed target again, see
