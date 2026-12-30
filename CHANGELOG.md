@@ -4,6 +4,12 @@ The main changes in each version. The release notes have the details.
 
 ## Unreleased
 
+**Changed**
+
+- A provider error no longer stops the other samples of a case. They still run, so
+  `repeat` can send more requests than before. The case is still an error. A rejected
+  credential or a request that cannot be built stops it at once.
+
 **Fixed**
 
 - When the variable for a request header is not set, the error now names it. Before, it

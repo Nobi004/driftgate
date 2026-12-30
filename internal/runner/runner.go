@@ -130,6 +130,14 @@ func retryable(err error) bool {
 	return providerErr.Retryable()
 }
 
+// affectsEverySample reports whether every further request for the same case
+// would fail the same way: the credential was rejected, or the request cannot
+// be built.
+func affectsEverySample(err error) bool {
+	providerErr, ok := provider.AsProviderError(err)
+	return ok && (providerErr.Class == provider.ErrorClassAuth || providerErr.Class == provider.ErrorClassConfig)
+}
+
 // providerErrorDetail describes a provider failure without leaking the
 // provider payload or the credential value.
 //
@@ -171,7 +179,7 @@ func (r *Runner) executeCase(ctx context.Context, tc config.ResolvedTest, repeat
 
 	for sample := 0; sample < repeat; sample++ {
 		sampleCtx, cancel := context.WithTimeout(ctx, timeout)
-		sampleResult := r.executeSample(sampleCtx, tc, sample+1, maxRetries, includeOutput, apiKeySource)
+		sampleResult, err := r.executeSample(sampleCtx, tc, sample+1, maxRetries, includeOutput, apiKeySource)
 		cancel()
 		caseResult.Samples = append(caseResult.Samples, sampleResult)
 		switch sampleResult.Status {
@@ -187,7 +195,9 @@ func (r *Runner) executeCase(ctx context.Context, tc config.ResolvedTest, repeat
 			caseResult.Status = result.StatusCanceled
 			caseResult.Error = sampleResult.Error
 		}
-		if sampleResult.Status == result.StatusError || sampleResult.Status == result.StatusCanceled {
+		// One failed request does not cost the remaining samples. The case
+		// stays an error however they turn out.
+		if sampleResult.Status == result.StatusCanceled || ctx.Err() != nil || affectsEverySample(err) {
 			break
 		}
 	}
@@ -196,7 +206,7 @@ func (r *Runner) executeCase(ctx context.Context, tc config.ResolvedTest, repeat
 	return caseResult
 }
 
-func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, index, maxRetries int, includeOutput bool, apiKeySource string) result.SampleResult {
+func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, index, maxRetries int, includeOutput bool, apiKeySource string) (result.SampleResult, error) {
 	start := time.Now()
 	sampleResult := result.SampleResult{
 		Index:    index,
@@ -211,7 +221,7 @@ func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, inde
 			status, code := contextErrorStatus(ctx.Err())
 			sampleResult.Status = status
 			sampleResult.Error = result.Error(code, ctx.Err().Error())
-			return sampleResult
+			return sampleResult, err
 		}
 		sampleResult.Attempts = attempt
 		resp, err = r.provider.Generate(ctx, provider.Request{Prompt: tc.RenderedPrompt})
@@ -223,7 +233,7 @@ func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, inde
 			status, code := contextErrorStatus(ctx.Err())
 			sampleResult.Status = status
 			sampleResult.Error = result.Error(code, ctx.Err().Error())
-			return sampleResult
+			return sampleResult, err
 		}
 		if attempt > maxRetries || !retryable(err) {
 			// The request cannot succeed on a retry, so stop instead of
@@ -234,13 +244,13 @@ func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, inde
 			status, code := contextErrorStatus(sleepErr)
 			sampleResult.Status = status
 			sampleResult.Error = result.Error(code, sleepErr.Error())
-			return sampleResult
+			return sampleResult, err
 		}
 	}
 	if err != nil {
 		sampleResult.Status = result.StatusError
 		sampleResult.Error = providerErrorDetail(err, apiKeySource)
-		return sampleResult
+		return sampleResult, err
 	}
 
 	if includeOutput {
@@ -277,7 +287,7 @@ func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, inde
 		})
 	}
 
-	return sampleResult
+	return sampleResult, err
 }
 
 func contextErrorStatus(err error) (string, string) {
