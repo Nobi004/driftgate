@@ -301,7 +301,7 @@ driftgate run .driftgate/suite.yaml --output artifacts/run.json
 driftgate run .driftgate/suite.yaml --output -
 ```
 
-JSON run artifacts use `schema_version: 1` and `kind: "run"`.
+JSON run artifacts use `schema_version: 2` and `kind: "run"`.
 
 They include:
 

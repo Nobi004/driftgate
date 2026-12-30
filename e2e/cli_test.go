@@ -246,7 +246,7 @@ func TestReleaseWorkflow(t *testing.T) {
 	run(t, dir, 2, "run", "suite.yaml", "--baseline")
 	put(t, dir, "invalid.json", string(before)+"{}")
 	run(t, dir, 2, "compare", "invalid.json", "run.json")
-	put(t, dir, "invalid.json", strings.Replace(string(before), `"schema_version": 1`, `"schema_version": 1, "schema_version": 1`, 1))
+	put(t, dir, "invalid.json", strings.Replace(string(before), `"schema_version": 2`, `"schema_version": 2, "schema_version": 2`, 1))
 	run(t, dir, 2, "compare", "invalid.json", "run.json")
 	run(t, dir, 2, "compare", "missing.json", "run.json")
 	run(t, dir, 2, "unknown-command")

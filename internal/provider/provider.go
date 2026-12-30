@@ -25,7 +25,38 @@ type Response struct {
 	TokensIn  *int
 	TokensOut *int
 	Latency   time.Duration
-	Model     string
+	// Model is the model that answered, as the server names it, or the
+	// requested one when it names none.
+	Model string
+	// StopReason is StopCutOff or StopRefused when the answer is incomplete,
+	// and empty otherwise.
+	StopReason string
+}
+
+// Reasons an answer is incomplete.
+const (
+	StopCutOff  = "cut_off"
+	StopRefused = "refused"
+)
+
+// openAIStopReason reads the finish_reason and refusal of an OpenAI-style
+// choice.
+func openAIStopReason(finishReason, refusal string) string {
+	switch {
+	case refusal != "" || finishReason == "content_filter":
+		return StopRefused
+	case finishReason == "length":
+		return StopCutOff
+	}
+	return ""
+}
+
+// servedModel prefers the name the server reports.
+func servedModel(reported, requested string) string {
+	if reported != "" {
+		return reported
+	}
+	return requested
 }
 
 // RequestShape controls the payload Driftgate sends to a provider. It exists so a

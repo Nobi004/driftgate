@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	SchemaVersion = 1
+	SchemaVersion = 2
 	// HashVersion changes when the same suite no longer means the same
 	// request or check, so an artifact from before the change is refused.
 	// Version 3: providers no longer send a default temperature, Anthropic
@@ -113,6 +113,7 @@ type SampleResult struct {
 	DurationMS  int64              `json:"duration_ms"`
 	Attempts    int                `json:"attempts"`
 	ActualModel string             `json:"actual_model,omitempty"`
+	StopReason  string             `json:"stop_reason,omitempty"`
 	TokensIn    *int               `json:"tokens_in"`
 	TokensOut   *int               `json:"tokens_out"`
 	Error       *ErrorDetail       `json:"error,omitempty"`
@@ -326,7 +327,10 @@ func ValidateRunArtifact(r *RunArtifact) error {
 	if r == nil {
 		return ValidationError{Err: fmt.Errorf("run artifact is nil")}
 	}
-	if r.SchemaVersion != SchemaVersion {
+	if r.SchemaVersion < SchemaVersion {
+		return ValidationError{Err: fmt.Errorf("artifact uses schema_version %d but this release needs %d; run the suite again and accept a new baseline", r.SchemaVersion, SchemaVersion)}
+	}
+	if r.SchemaVersion > SchemaVersion {
 		return ValidationError{Err: fmt.Errorf("unsupported schema_version %d", r.SchemaVersion)}
 	}
 	if r.Kind != KindRun {

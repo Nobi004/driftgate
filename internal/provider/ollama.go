@@ -93,6 +93,8 @@ func (o *ollamaProvider) Generate(ctx context.Context, genReq Request) (Response
 		return Response{}, statusError("ollama", resp)
 	}
 	var result struct {
+		Model       string `json:"model"`
+		DoneReason  string `json:"done_reason"`
 		Response    string `json:"response"`
 		Done        bool   `json:"done"`
 		EvalCount   *int   `json:"eval_count"`        // Tokens generated
@@ -106,12 +108,17 @@ func (o *ollamaProvider) Generate(ctx context.Context, genReq Request) (Response
 	if err := json.Unmarshal(respBody, &result); err != nil {
 		return Response{}, newDecodeError("ollama", err)
 	}
+	stopReason := ""
+	if result.DoneReason == "length" {
+		stopReason = StopCutOff
+	}
 	return Response{
-		Text:      result.Response,
-		TokensIn:  result.PromptCount,
-		TokensOut: result.EvalCount,
-		Latency:   time.Since(start),
-		Model:     o.model,
+		Text:       result.Response,
+		TokensIn:   result.PromptCount,
+		TokensOut:  result.EvalCount,
+		Latency:    time.Since(start),
+		Model:      servedModel(result.Model, o.model),
+		StopReason: stopReason,
 	}, nil
 }
 

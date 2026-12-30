@@ -103,10 +103,13 @@ func (g *groqProvider) Generate(ctx context.Context, genReq Request) (Response, 
 	}
 
 	var result struct {
+		Model   string `json:"model"`
 		Choices []struct {
 			Message struct {
 				Content string `json:"content"`
+				Refusal string `json:"refusal"`
 			} `json:"message"`
+			FinishReason string `json:"finish_reason"`
 		} `json:"choices"`
 		Usage struct {
 			PromptTokens     *int `json:"prompt_tokens"`
@@ -127,10 +130,11 @@ func (g *groqProvider) Generate(ctx context.Context, genReq Request) (Response, 
 	}
 
 	return Response{
-		Text:      result.Choices[0].Message.Content,
-		TokensIn:  result.Usage.PromptTokens,
-		TokensOut: result.Usage.CompletionTokens,
-		Latency:   time.Since(start),
-		Model:     g.model,
+		Text:       result.Choices[0].Message.Content,
+		TokensIn:   result.Usage.PromptTokens,
+		TokensOut:  result.Usage.CompletionTokens,
+		Latency:    time.Since(start),
+		Model:      servedModel(result.Model, g.model),
+		StopReason: openAIStopReason(result.Choices[0].FinishReason, result.Choices[0].Message.Refusal),
 	}, nil
 }
