@@ -23,6 +23,10 @@ const (
 	ErrorClassNetwork = "network"
 	// ErrorClassDecode means the response arrived but could not be understood.
 	ErrorClassDecode = "decode"
+	// ErrorClassConfig means the request was not sent because a setting is
+	// missing or not allowed. Detail names the setting, never its value, so it
+	// is the only class whose Detail may be shown.
+	ErrorClassConfig = "config"
 )
 
 // ProviderError is a provider failure that carries the HTTP status code and a
@@ -112,6 +116,17 @@ func newDecodeError(providerName string, cause error) *ProviderError {
 	return &ProviderError{
 		Provider: providerName,
 		Class:    ErrorClassDecode,
+		Detail:   cause.Error(),
+		cause:    cause,
+	}
+}
+
+// newConfigError reports a request that was not sent because of a setting.
+// The cause must never contain the value of a setting.
+func newConfigError(providerName string, cause error) *ProviderError {
+	return &ProviderError{
+		Provider: providerName,
+		Class:    ErrorClassConfig,
 		Detail:   cause.Error(),
 		cause:    cause,
 	}
