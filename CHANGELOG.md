@@ -12,6 +12,9 @@ The main changes in each version. The release notes have the details.
 
 **Fixed**
 
+- A retry now waits as long as the provider asks with `Retry-After`, up to one minute.
+  If that is longer than the limit or than the time left for the sample, the provider's
+  error is reported at once.
 - When the variable for a request header is not set, the error now names it. Before, it
   was the general "provider request failed" message, and DriftGate tried again for no
   reason. The exit code is still 3, and no request is sent.

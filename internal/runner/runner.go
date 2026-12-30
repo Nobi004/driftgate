@@ -240,7 +240,11 @@ func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, inde
 			// spending another billed call on it.
 			break
 		}
-		if sleepErr := sleepWithContext(ctx, retryDelay(attempt)); sleepErr != nil {
+		delay, ok := waitBeforeRetry(ctx, attempt, err)
+		if !ok {
+			break
+		}
+		if sleepErr := sleepWithContext(ctx, delay); sleepErr != nil {
 			status, code := contextErrorStatus(sleepErr)
 			sampleResult.Status = status
 			sampleResult.Error = result.Error(code, sleepErr.Error())
@@ -303,6 +307,29 @@ func retryDelay(attempt int) time.Duration {
 		return time.Second
 	}
 	return delay
+}
+
+// maxRetryAfter is the longest wait a provider can ask for. Rate limits are
+// commonly counted per minute.
+const maxRetryAfter = time.Minute
+
+// waitBeforeRetry returns how long to wait before the next attempt: the usual
+// backoff, or longer when the provider asks for it. It reports false when the
+// provider asks for more than the limit, or for longer than the sample has
+// left, because an earlier retry would be refused.
+func waitBeforeRetry(ctx context.Context, attempt int, err error) (time.Duration, bool) {
+	delay := retryDelay(attempt)
+	providerErr, ok := provider.AsProviderError(err)
+	if !ok || providerErr.RetryAfter <= delay {
+		return delay, true
+	}
+	if providerErr.RetryAfter > maxRetryAfter {
+		return 0, false
+	}
+	if deadline, ok := ctx.Deadline(); ok && providerErr.RetryAfter >= time.Until(deadline) {
+		return 0, false
+	}
+	return providerErr.RetryAfter, true
 }
 
 func sleepWithContext(ctx context.Context, delay time.Duration) error {
