@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 )
 
 const maxResponseBytes = 2 * 1024 * 1024
@@ -35,5 +36,7 @@ func statusError(providerName string, resp *http.Response) *ProviderError {
 	if len(detail) > excerpt {
 		detail = detail[:excerpt] + "...(truncated)"
 	}
-	return newProviderError(resp.StatusCode, providerName, detail)
+	providerErr := newProviderError(resp.StatusCode, providerName, detail)
+	providerErr.RetryAfter = parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())
+	return providerErr
 }

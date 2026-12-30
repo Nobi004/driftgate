@@ -4,6 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
+	"time"
 )
 
 // Error classes describe why a provider request failed. They let the runner
@@ -40,6 +43,8 @@ type ProviderError struct {
 	Class      string
 	StatusCode int
 	Detail     string
+	// RetryAfter is how long the provider asked the client to wait, or zero.
+	RetryAfter time.Duration
 	cause      error
 }
 
@@ -99,6 +104,26 @@ func ClassifyStatus(statusCode int) string {
 	default:
 		return ErrorClassClient
 	}
+}
+
+// maxParsedRetryAfter bounds a Retry-After given in seconds, so that a huge
+// number cannot overflow into a short wait.
+const maxParsedRetryAfter = 24 * time.Hour
+
+// parseRetryAfter reads a Retry-After header, which is a number of seconds or
+// an HTTP date. A missing, unreadable or past value means no wait.
+func parseRetryAfter(value string, now time.Time) time.Duration {
+	value = strings.TrimSpace(value)
+	if seconds, err := strconv.ParseInt(value, 10, 64); err == nil {
+		if seconds > int64(maxParsedRetryAfter/time.Second) {
+			return maxParsedRetryAfter
+		}
+		return max(time.Duration(seconds)*time.Second, 0)
+	}
+	if at, err := http.ParseTime(value); err == nil {
+		return max(at.Sub(now), 0)
+	}
+	return 0
 }
 
 // newNetworkError reports a request that never produced an HTTP response.
