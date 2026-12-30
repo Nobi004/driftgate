@@ -16,6 +16,7 @@ var currentDocs = []string{
 	"README.md",
 	"ABOUT.md",
 	"docs/CI_QUICKSTART.md",
+	"docs/TRY_IT.md",
 	"docs/MIGRATION_V0.2.md",
 	"docs/MIGRATION_V0.4.md",
 }

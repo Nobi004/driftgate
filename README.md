@@ -59,7 +59,7 @@ Known limitations of the current build:
 
 Not shipped yet:
 
-- Live checks of Claude and OpenAI-compatible endpoints. Neither has ever passed one. Groq, Ollama and an HTTP application passed on 2026-12-29. See the [live check results](docs/RELEASE_CHECKLIST.md#live-provider-verification).
+- A live check of Claude. Groq, Ollama, an HTTP application and the `openai-compatible` provider with Groq's endpoint passed on 2026-12-29. See the [live check results](docs/RELEASE_CHECKLIST.md#live-provider-verification).
 - External pilot evidence. No third-party repository has yet run a sustained release gate.
 
 ## Install
@@ -827,7 +827,7 @@ driftgate/
 ## Roadmap
 
 Next are a live check of Claude and trials with other teams. Their feedback decides
-what the next version changes. See the [release checklist](docs/RELEASE_CHECKLIST.md).
+what the next version changes. To take part, follow [Try DriftGate](docs/TRY_IT.md). See the [release checklist](docs/RELEASE_CHECKLIST.md).
 
 ## License
 
