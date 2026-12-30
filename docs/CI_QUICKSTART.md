@@ -75,7 +75,7 @@ jobs:
           retention-days: 7
 ```
 
-Store the token as the secret `APP_API_TOKEN`, and set `env: DRIFTGATE_APP_TOKEN` on the header in the suite, as in the [HTTP example](examples/http-application-suite.yaml). A suite may read only variables that start with `DRIFTGATE_`; to use another name, pass `--allow-header-env NAME` to both `validate` and `run`. Local fixtures and offline validation need no hosted provider keys. An assertion/comparison failure remains a failed job; report upload does not turn it green.
+Store the token as the secret `APP_API_TOKEN`, and set `env: DRIFTGATE_APP_TOKEN` on the header in the suite, as in the [HTTP example](examples/http-application-suite.yaml). A suite may read only variables that start with `DRIFTGATE_`; to use another name, pass `--allow-header-env NAME` to both `validate` and `run`. `validate` does not check that the variable has a value; without one, `run` sends no request and exits 3. Local fixtures and offline validation need no hosted provider keys. An assertion/comparison failure remains a failed job; report upload does not turn it green.
 
 GitHub gives no secrets to a pull request from a fork, so this gate cannot run on one. Run offline validation there and the gate after the merge. See [forks](../README.md#pull-requests-from-forks). Do not use `pull_request_target` to execute PR code with secrets. A protected predeployment workflow can run the secret-backed gate after review. Require review for baseline, suite policy, and workflow changes; the CLI cannot enforce repository ownership policies.
 

@@ -102,6 +102,39 @@ func TestHostedEndpointWithoutKeyFailsBeforeRequest(t *testing.T) {
 	}
 }
 
+// TestMissingHeaderVariableIsNamed checks that a forgotten token, such as a CI
+// secret that was never added, is named and is not retried.
+func TestMissingHeaderVariableIsNamed(t *testing.T) {
+	dir := t.TempDir()
+	server := newRecorder(t)
+	server.body = `{"text":"billing"}`
+	config := strings.Replace(suite(server.URL), "  body:", "  headers: {Authorization: {env: DRIFTGATE_APP_TOKEN, prefix: \"Bearer \"}}\n  body:", 1)
+	put(t, dir, "suite.yaml", strings.Replace(config, "max_retries: 0", "max_retries: 2", 1))
+
+	const want = "provider request not sent: environment variable DRIFTGATE_APP_TOKEN is not set"
+	for name, env := range map[string][]string{"unset": nil, "empty": {"DRIFTGATE_APP_TOKEN="}} {
+		out := runEnv(t, dir, env, 3, "run", "suite.yaml", "--output", "run.json")
+		for source, text := range map[string][]byte{
+			"output": out, "run.json": read(t, dir, "run.json"),
+		} {
+			if !bytes.Contains(text, []byte(want)) {
+				t.Errorf("%s: %s does not name the missing variable:\n%s", name, source, text)
+			}
+		}
+		if !bytes.Contains(read(t, dir, "run.json"), []byte(`"attempts": 1`)) {
+			t.Errorf("%s: a missing variable was retried", name)
+		}
+		if got := server.take(); len(got) != 0 {
+			t.Errorf("%s: requests = %d, want 0", name, len(got))
+		}
+	}
+
+	runEnv(t, dir, []string{"DRIFTGATE_APP_TOKEN=made-up"}, 0, "run", "suite.yaml")
+	if got := server.take(); len(got) != 1 || len(got[0]) != 1 || got[0][0] != "Bearer made-up" {
+		t.Fatalf("authorization headers = %v, want the token", got)
+	}
+}
+
 func TestUndecodableResponseIsNotRetried(t *testing.T) {
 	dir := t.TempDir()
 	server := newRecorder(t)

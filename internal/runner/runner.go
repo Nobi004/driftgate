@@ -142,6 +142,10 @@ func providerErrorDetail(err error, apiKeySource string) *result.ErrorDetail {
 		return result.Error(result.ErrorProvider, providerFailureMessage(apiKeySource))
 	}
 
+	if providerErr.Class == provider.ErrorClassConfig {
+		return result.Error(result.ErrorProvider, "provider request not sent: "+providerErr.Detail)
+	}
+
 	message := fmt.Sprintf("provider request failed (%s)", providerErr.Class)
 	if providerErr.StatusCode > 0 {
 		message = fmt.Sprintf("provider request failed (%s, HTTP %d)", providerErr.Class, providerErr.StatusCode)

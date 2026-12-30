@@ -2,6 +2,14 @@
 
 The main changes in each version. The release notes have the details.
 
+## Unreleased
+
+**Fixed**
+
+- When the variable for a request header is not set, the error now names it. Before, it
+  was the general "provider request failed" message, and DriftGate tried again for no
+  reason. The exit code is still 3, and no request is sent.
+
 ## v0.4.0 (2026-12-29)
 
 [Release notes](docs/releases/v0.4-release-notes.md) ·

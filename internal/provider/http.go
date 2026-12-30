@@ -61,14 +61,14 @@ func (p *httpProvider) Generate(ctx context.Context, req Request) (Response, err
 	httpReq.Header.Set("Content-Type", "application/json")
 	for name, header := range p.cfg.Headers {
 		if strings.EqualFold(name, "Host") || strings.EqualFold(name, "Content-Length") {
-			return Response{}, fmt.Errorf("http header %q is not allowed", name)
+			return Response{}, newConfigError("http", fmt.Errorf("http header %q is not allowed", name))
 		}
 		if err := validateHeaderEnv(name, header.Env, p.cfg.AllowedHeaderEnvs); err != nil {
-			return Response{}, err
+			return Response{}, newConfigError("http", err)
 		}
 		value := os.Getenv(header.Env)
 		if value == "" {
-			return Response{}, fmt.Errorf("environment variable %s not set for http header %s", header.Env, name)
+			return Response{}, newConfigError("http", fmt.Errorf("environment variable %s is not set (http header %s)", header.Env, name))
 		}
 		httpReq.Header.Set(name, header.Prefix+value)
 	}
