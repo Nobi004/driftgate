@@ -92,7 +92,7 @@ jobs:
       - uses: ./
         id: gate
         with:
-          version: v0.4.0-rc.4
+          version: v0.4.0
           suite: demo/http-suite.yaml
           artifact-name: driftgate-reports-${{ matrix.gate }}
           comment: 'false'
