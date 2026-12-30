@@ -23,7 +23,7 @@
     "verdict"
   ],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": { "const": 2 },
     "kind": { "const": "run" },
     "run_id": { "type": "string", "minLength": 1 },
     "suite_id": { "type": "string", "minLength": 1 },
@@ -69,6 +69,7 @@
           "items": { "type": "string" }
         },
         "endpoint_hash": { "type": "string" },
+        "request_hash": { "type": "string" },
         "target_hash": { "type": "string", "minLength": 1 }
       },
       "if": {
@@ -160,6 +161,7 @@
         "duration_ms": { "type": "integer", "minimum": 0 },
         "attempts": { "type": "integer", "minimum": 1 },
         "actual_model": { "type": "string" },
+        "stop_reason": { "enum": ["cut_off", "refused"] },
         "tokens_in": { "type": ["integer", "null"], "minimum": 0 },
         "tokens_out": { "type": ["integer", "null"], "minimum": 0 },
         "error": { "$ref": "#/$defs/error" },

@@ -6,12 +6,19 @@ The main changes in each version. The release notes have the details.
 
 **Changed**
 
+- Reports use `schema_version: 2`. Accept every baseline again.
+- A comparison warns, without blocking, when a different model answered than in the
+  baseline. The model the server names is now recorded for every model provider.
+- An answer that was cut off or refused is named as the reason of a failure. With no
+  text it always fails. For Claude this is now a failed check (exit 1), not a provider
+  error (exit 3).
 - A provider error no longer stops the other samples of a case. They still run, so
   `repeat` can send more requests than before. The case is still an error. A rejected
   credential or a request that cannot be built stops it at once.
 
 **Fixed**
 
+- The run schema accepts reports from a suite with a `request` block.
 - A retry now waits as long as the provider asks with `Retry-After`, up to one minute.
   If that is longer than the limit or than the time left for the sample, the provider's
   error is reported at once.

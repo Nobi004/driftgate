@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/nobi004/driftgate/internal/jsonutil"
@@ -249,6 +250,12 @@ func compare(base, candidate *result.RunArtifact, opts CompareOptions) (*Compari
 		}
 	}
 
+	// A warning only: the same request can be answered by a newer model.
+	baseModels, candidateModels := strings.Join(base.Target.ActualModels, ", "), strings.Join(candidate.Target.ActualModels, ", ")
+	if baseModels != "" && candidateModels != "" && baseModels != candidateModels {
+		comparison.add("served_model_changed", "a different model answered than in the baseline", nil)
+	}
+
 	comparison.recalculateStatus(base.Config.Policy.MaxRegressedCases)
 	return comparison, nil
 }
@@ -286,7 +293,7 @@ func (c *ComparisonArtifact) recalculateStatus(maxRegressedCases int) {
 			c.Status = StatusError
 		case "pass_rate_regressed":
 			regressedCases++
-		case "prompt_changed":
+		case "prompt_changed", "served_model_changed":
 		default:
 			if c.Status == StatusPass {
 				c.Status = StatusFail

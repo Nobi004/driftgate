@@ -291,7 +291,30 @@ func (r *Runner) executeSample(ctx context.Context, tc config.ResolvedTest, inde
 		})
 	}
 
+	applyStopReason(&sampleResult, resp)
 	return sampleResult, err
+}
+
+// applyStopReason records that an answer was cut off or refused, and names that
+// as the reason when the sample fails. An answer with no text leaves nothing to
+// check, so it fails even when a negated assertion accepted it.
+func applyStopReason(sample *result.SampleResult, resp provider.Response) {
+	message := ""
+	switch resp.StopReason {
+	case provider.StopCutOff:
+		message = "the answer was cut off at a length limit"
+	case provider.StopRefused:
+		message = "the model refused to answer"
+	default:
+		return
+	}
+	sample.StopReason = resp.StopReason
+	if strings.TrimSpace(resp.Text) == "" {
+		sample.Status = result.StatusFail
+	}
+	if sample.Status == result.StatusFail {
+		sample.Error = result.Error(resp.StopReason, message)
+	}
 }
 
 func contextErrorStatus(err error) (string, string) {

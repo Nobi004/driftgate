@@ -111,7 +111,9 @@ func (p *compatibleProvider) Generate(ctx context.Context, req Request) (Respons
 		Choices []struct {
 			Message struct {
 				Content string `json:"content"`
+				Refusal string `json:"refusal"`
 			} `json:"message"`
+			FinishReason string `json:"finish_reason"`
 		} `json:"choices"`
 		Usage struct {
 			PromptTokens     *int `json:"prompt_tokens"`
@@ -124,15 +126,12 @@ func (p *compatibleProvider) Generate(ctx context.Context, req Request) (Respons
 	if len(decoded.Choices) == 0 {
 		return Response{}, newDecodeError("compatible", errors.New("response has no choices"))
 	}
-	actualModel := decoded.Model
-	if actualModel == "" {
-		actualModel = p.model
-	}
 	return Response{
-		Text:      decoded.Choices[0].Message.Content,
-		TokensIn:  decoded.Usage.PromptTokens,
-		TokensOut: decoded.Usage.CompletionTokens,
-		Latency:   time.Since(start),
-		Model:     actualModel,
+		Text:       decoded.Choices[0].Message.Content,
+		TokensIn:   decoded.Usage.PromptTokens,
+		TokensOut:  decoded.Usage.CompletionTokens,
+		Latency:    time.Since(start),
+		Model:      servedModel(decoded.Model, p.model),
+		StopReason: openAIStopReason(decoded.Choices[0].FinishReason, decoded.Choices[0].Message.Refusal),
 	}, nil
 }

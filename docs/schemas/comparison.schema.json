@@ -15,7 +15,7 @@
     "status"
   ],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": { "const": 2 },
     "kind": { "const": "comparison" },
     "comparison_id": { "type": "string", "minLength": 1 },
     "created_at": { "type": "string", "format": "date-time" },
